@@ -1,17 +1,106 @@
 name: ci
-on: [push, workflow_dispatch]
-permissions: { contents: read }
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1" # an image pinned today can have a known hole next week
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  code:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c1181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - name: Install
+        run: pip install --quiet --require-hashes -r policy/requirements.txt && pip install --quiet pytest httpx ruff
+      - name: Python style
+        run: ruff check . && ruff format --check .
+      - name: The rules, and what a workflow may contain
+        run: |
+          python -m pytest policy/tests -q
+          python -m pytest tests/test_workflows.py -q
+      - name: Shell scripts
+        run: shellcheck stack scripts/*.sh postgres/init/*.sh
+      - name: Compose, Caddy, alerts and systemd files
+        run: |
+          mkdir -p secrets && for s in db_admin db_n8n db_office db_reader n8n_encryption_key n8n_owner_hash policy_token grafana_admin; do echo x > secrets/$s; done
+          docker compose --profile ai --profile observability config --quiet
+          image() { sed -n "s/^    image: \($1:.*\)$/\1/p" compose.yaml; }
+          docker run --rm -e PUBLIC_HOST=a.localhost -e OFFICE_HOST=b.localhost -e TLS_MODE=internal -v "$PWD/caddy:/etc/caddy:ro" "$(image caddy)" caddy validate --config /etc/caddy/Caddyfile
+          docker run --rm -v "$PWD/observability:/o:ro" -w /o --entrypoint promtool "$(image prom/prometheus)" test rules alerts_test.yaml
+          sudo ln -s "$PWD" /opt/automation-stack && systemd-analyze verify deploy/systemd/*
+
   stack:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - run: time ./stack up
-      - run: pip install -q pytest && python -m pytest tests/test_stack.py -v --tb=short -x
-      - run: ./stack backup; ./stack check
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c1181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Bring it up from nothing
+        run: time ./stack up
+      - name: Use it, attack it, destroy it and bring it back
+        run: pip install --quiet pytest && python -m pytest tests/test_stack.py -v --tb=short
+      - name: Its own check
+        run: ./stack check
       - if: failure()
+        run: docker compose ps -a; docker compose logs --no-color --tail 60
+
+  observability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: { COMPOSE_PROFILES: observability }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c1181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: ./stack up
+      - name: Take the pictures of the documentation
         run: |
-          docker compose ps -a
-          docker compose logs --no-color --tail 80 n8n policy caddy postgres
-          docker compose exec -T postgres psql -d office -c 'select status,draft_source,draft_reasons from enquiries'
+          pip install --quiet pytest playwright && playwright install --with-deps chromium >/dev/null
+          python scripts/screenshots.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: screenshots, path: docs/images/*.png, retention-days: 7 }
+      - name: Break it on purpose and wait for the email
+        run: python -m pytest tests/test_alerts.py -v --tb=short
+      - if: failure()
+        run: docker compose ps -a; docker compose logs --no-color --tail 60
+
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env: { COMPOSE_PROFILES: ai }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c1181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: ./stack init && ./stack model && ./stack up
+      - name: Twenty invented messages
+        run: docker compose exec -T policy python - < tests/measure_model.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The same flow, now with the model in it
+        run: pip install --quiet pytest && python -m pytest tests/test_stack.py -v --tb=short -k "person or order or button"
+      - if: failure()
+        run: docker compose ps -a; docker compose logs --no-color --tail 60
+
+  known-holes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c1181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: docker build --quiet --tag policy:ci policy
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: "policy:ci", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1" }
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { scan-type: config, scan-ref: ., severity: "HIGH,CRITICAL", exit-code: "1" }

@@ -55,6 +55,12 @@ services:
       N8N_EDITOR_BASE_URL: https://${OFFICE_HOST:-office.localhost}:${OFFICE_PORT:-9443}/
       N8N_WEBHOOK_URL: https://${OFFICE_HOST:-office.localhost}:${OFFICE_PORT:-9443}/
       N8N_PROXY_HOPS: "1"
+      # The owner exists from the first second. Otherwise the first visitor would become the owner.
+      N8N_INSTANCE_OWNER_MANAGED_BY_ENV: "true"
+      N8N_INSTANCE_OWNER_EMAIL: ${OWNER_EMAIL:-office@lumen.example}
+      N8N_INSTANCE_OWNER_FIRST_NAME: Lumen
+      N8N_INSTANCE_OWNER_LAST_NAME: Electrical
+      N8N_INSTANCE_OWNER_PASSWORD_HASH_FILE: /run/secrets/n8n_owner_hash
       # Workflows may not read the environment or the disk of the container.
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
       N8N_BLOCK_FILE_ACCESS_TO_N8N_FILES: "true"
@@ -63,6 +69,7 @@ services:
       N8N_COMMUNITY_PACKAGES_ENABLED: "false"
       N8N_PUBLIC_API_DISABLED: "true"
       # Nothing to phone home with, and no way to do it either.
+      N8N_DISABLED_MODULES: mcp-registry
       N8N_DIAGNOSTICS_ENABLED: "false"
       N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
       N8N_TEMPLATES_ENABLED: "false"
@@ -74,7 +81,7 @@ services:
       N8N_METRICS: "true"
       GENERIC_TIMEZONE: ${TIMEZONE:-Europe/Madrid}
       TZ: ${TIMEZONE:-Europe/Madrid}
-    secrets: [db_n8n, n8n_encryption_key]
+    secrets: [db_n8n, n8n_encryption_key, n8n_owner_hash]
     volumes:
       - n8n-data:/home/node/.n8n
     # Without an owner, this folder comes back as root's after a restart and n8n cannot start.
@@ -234,5 +241,6 @@ secrets:
   db_office: { file: ./secrets/db_office }
   db_reader: { file: ./secrets/db_reader }
   n8n_encryption_key: { file: ./secrets/n8n_encryption_key }
+  n8n_owner_hash: { file: ./secrets/n8n_owner_hash }
   policy_token: { file: ./secrets/policy_token }
   grafana_admin: { file: ./secrets/grafana_admin }

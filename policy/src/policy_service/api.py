@@ -99,7 +99,9 @@ def create_app(token: str) -> FastAPI:
         }
 
     def count(author: str, reasons: list[str]) -> None:
-        drafts.labels(author, "refused" if reasons else "allowed").inc()
+        # A model that is switched off must not look like a model that breaks the rules.
+        result = "absent" if reasons == ["no_answer"] else "refused" if reasons else "allowed"
+        drafts.labels(author, result).inc()
         for reason in reasons:
             refusals.labels(author, reason).inc()
 

@@ -7,6 +7,7 @@ umask 077
 say() { printf '%s\n' "$*"; }
 die() { printf 'stack: %s\n' "$*" >&2; exit 1; }
 compose() { docker compose "$@"; }
+image_of() { sed -n "s/^    image: \($1:.*\)$/\1/p" compose.yaml; }
 env_value() { sed -n "s/^$1=//p" .env | tail -1; }
 
 cmd_init() { # create .env and one random secret per job
@@ -16,20 +17,25 @@ cmd_init() { # create .env and one random secret per job
   # each container reads its own secret as its own user.
   mkdir -p secrets && chmod 700 secrets
   local name
-  for name in db_admin db_n8n db_office db_reader n8n_encryption_key policy_token grafana_admin; do
+  for name in db_admin db_n8n db_office db_reader n8n_encryption_key n8n_owner policy_token grafana_admin; do
     if [ ! -s "secrets/$name" ]; then
       printf '%s' "$(openssl rand -hex 32)" > "secrets/$name"
       say "created secrets/$name"
     fi
     chmod 644 "secrets/$name"
   done
+  if [ ! -s secrets/n8n_owner_hash ]; then # n8n wants the hash, and Caddy knows how to make one
+    { cat secrets/n8n_owner; echo; } | docker run --rm --interactive --network none "$(image_of caddy)" \
+      caddy hash-password --algorithm bcrypt > secrets/n8n_owner_hash
+    chmod 644 secrets/n8n_owner_hash
+  fi
 }
 
 cmd_up() { # start everything, wait until it is healthy and load the workflows
   cmd_init
   compose up --detach --build --wait --wait-timeout 300
   cmd_load
-  say "office:  https://$(env_value OFFICE_HOST):$(env_value OFFICE_PORT)"
+  say "office:  https://$(env_value OFFICE_HOST):$(env_value OFFICE_PORT)  (user $(env_value OWNER_EMAIL), password in secrets/n8n_owner)"
   say "mail:    https://$(env_value OFFICE_HOST):$(env_value OFFICE_PORT)/mail"
   say "public:  POST https://$(env_value PUBLIC_HOST):$(env_value PUBLIC_PORT)/enquiry"
 }
@@ -51,10 +57,9 @@ cmd_load() { # load credentials and workflows into n8n (safe to repeat)
 
 cmd_model() { # download the language model for the "ai" profile
   # The model runs without internet, so the download happens once, in a throwaway container that has it.
-  local model image; model="$(env_value MODEL)"
-  image="$(compose --profile ai config --images | grep '^ollama/')"
+  local model; model="$(sed -n '/^\[model\]/,/^\[/s/^name = "\(.*\)"$/\1/p' policy/src/policy_service/rules.toml)"
   compose --profile ai create model >/dev/null
-  docker run --rm --volume automation-stack_model-data:/root/.ollama --entrypoint sh "$image" -c \
+  docker run --rm --volume automation-stack_model-data:/root/.ollama --entrypoint sh "$(image_of ollama/ollama)" -c \
     "ollama serve >/dev/null 2>&1 & until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull $model"
 }
 

@@ -1,0 +1,12 @@
+line-length = 120
+target-version = "py313"
+src = ["policy/src", "tests"]
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "S", "PT", "SIM", "RUF"]
+ignore = ["RUF001"] # Spanish text has characters this rule mistakes for typos
+
+# These files drive a local stack with fixed commands, fixed addresses and data they made up.
+[lint.per-file-ignores]
+"**/tests/*" = ["E501", "S101", "S105", "S310", "S603", "S608"]
+"scripts/*" = ["E501", "S101"]

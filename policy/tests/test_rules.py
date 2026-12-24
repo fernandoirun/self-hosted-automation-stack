@@ -114,7 +114,6 @@ def test_a_good_paragraph_gets_our_greeting_and_our_closing():
 @pytest.mark.parametrize(
     "output",
     [
-        "",
         "Sure! Here is the reply",
         "[]",
         '"text"',
@@ -126,6 +125,10 @@ def test_a_good_paragraph_gets_our_greeting_and_our_closing():
 )
 def test_an_answer_that_is_not_what_we_asked_for_is_not_used(output):
     assert from_model(output)[2] == ["unreadable"]
+
+
+def test_a_model_that_is_off_is_not_the_same_as_a_model_that_misbehaves():
+    assert from_model("")[2] == ["no_answer"]
 
 
 def test_a_price_from_the_model_is_not_used():
