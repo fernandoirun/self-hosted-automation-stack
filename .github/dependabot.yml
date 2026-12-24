@@ -2,16 +2,16 @@ version: 2
 updates:
   - package-ecosystem: docker-compose
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     groups: { images: { patterns: ["*"] } }
   - package-ecosystem: docker
     directory: /policy
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
   - package-ecosystem: pip
     directory: /policy
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     groups: { python: { patterns: ["*"] } }
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     groups: { actions: { patterns: ["*"] } }

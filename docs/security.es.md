@@ -20,7 +20,7 @@ Cada fila dice qué lo para y dónde se comprueba. Si no hay comprobación, lo d
 | **Alguien toma el control de un contenedor** | Disco de solo lectura, sin privilegios y solo sus secretos. Ninguno menos Caddy tiene salida a internet, y las reglas, el modelo y los paneles no llegan al correo.<br><sub>Se comprueba en `test_there_is_no_way_out…`, `test_the_rules_cannot_even_find_the_mail…` y `./stack check`</sub> |
 | **Se muere el disco** | Copia cada noche, comprobada al hacerla. Restaurarla es parte de las pruebas.<br><sub>Se comprueba en `test_a_copy_brings_everything_back…`</sub> |
 | **Se rompe y nadie se entera** | Un correo que no pasa por n8n, porque lo roto puede ser n8n.<br><sub>Se comprueba en `tests/test_alerts.py`</sub> |
-| **Una imagen tiene un agujero conocido** | Fijadas por su huella, con propuestas cada semana y un escaneo de lo que construimos.<br><sub>Se comprueba en el trabajo `known-holes`</sub> |
+| **Una imagen tiene un agujero conocido** | Fijadas por su huella, con propuestas de actualización cada mes y un escaneo semanal de lo que construimos.<br><sub>Se comprueba en el flujo `known-holes`</sub> |
 
 ## Lo que esto no cubre
 

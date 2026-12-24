@@ -20,7 +20,7 @@ Each row says what stops it and where that is checked. If there is no check, it 
 | **A container is taken over** | Read-only disk, no privileges, and only its own secrets. None but Caddy has a route to the internet, and the rules, the model and the panels cannot reach the mail.<br><sub>Checked in `test_there_is_no_way_out…`, `test_the_rules_cannot_even_find_the_mail…` and `./stack check`</sub> |
 | **The disk dies** | Nightly copy, checked when made. Restoring it is part of the tests.<br><sub>Checked in `test_a_copy_brings_everything_back…`</sub> |
 | **It breaks and nobody notices** | An email that does not go through n8n, because n8n may be what is broken.<br><sub>Checked in `tests/test_alerts.py`</sub> |
-| **An image has a known hole** | Pinned by digest, weekly proposals, and a scan of what we build.<br><sub>Checked in the `known-holes` job</sub> |
+| **An image has a known hole** | Pinned by digest, monthly update proposals, and a weekly scan of what we build.<br><sub>Checked in the `known-holes` workflow</sub> |
 
 ## What this does not cover
 

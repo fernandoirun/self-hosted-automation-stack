@@ -4,8 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: "17 5 * * 1" # an image pinned today can have a known hole next week
   workflow_dispatch:
 
 permissions:
@@ -113,15 +111,3 @@ jobs:
         with: { name: screenshots, path: docs/images/*.png, retention-days: 7 }
       - if: failure()
         run: docker compose ps -a; docker compose logs --no-color --tail 60
-
-  known-holes:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - run: docker build --quiet --tag policy:ci policy
-      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with: { image-ref: "policy:ci", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1" }
-      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with: { scan-type: config, scan-ref: ., severity: "HIGH,CRITICAL", exit-code: "1" }
