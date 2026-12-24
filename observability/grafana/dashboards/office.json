@@ -343,8 +343,8 @@
     {
       "id": 6,
       "type": "barchart",
-      "title": "Why the model's drafts were refused, last 30 days",
-      "description": "The rules said no and the office got the template instead.",
+      "title": "Why the model's drafts were not used, last 30 days",
+      "description": "The office got the template instead: a rule said no, or it was urgent or a complaint.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "office"
@@ -515,7 +515,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "up",
+          "expr": "up or label_replace(n8n_db_pool_connected, \"job\", \"postgres\", \"\", \"\")",
           "format": "table",
           "instant": true
         }

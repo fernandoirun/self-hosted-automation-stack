@@ -52,7 +52,7 @@ Una consulta nunca se vuelve a enviar sola. Preferimos que falte una respuesta, 
 
 **Qué significa.** En la última hora se ha rechazado más de la mitad de sus borradores. A los clientes no les afecta: reciben la plantilla.
 
-El panel «Why the model's drafts were refused» dice qué regla es. Entonces:
+El panel «Why the model's drafts were not used» dice qué regla es. Entonces:
 
 - `unreadable`: el modelo no respeta el formato. Seguramente es demasiado pequeño para este trabajo.
 - `price`, `phone`, `link`: escribe lo que se le dijo que no escribiera. No relajes la regla. Cambia las instrucciones en `rules.toml`, o el modelo.

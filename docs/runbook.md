@@ -52,7 +52,7 @@ An enquiry is never sent again by itself. We prefer one reply missing, that a pe
 
 **What it means.** More than half of its drafts in the last hour were refused. Customers are not affected: they get the template.
 
-The panel "Why the model's drafts were refused" says which rule. Then:
+The panel "Why the model's drafts were not used" says which rule. Then:
 
 - `unreadable`: the model does not keep to the format. It is probably too small for the job.
 - `price`, `phone`, `link`: it writes what it was told not to. Do not relax the rule. Change the instructions in `rules.toml`, or the model.
