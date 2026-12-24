@@ -1,0 +1,9 @@
+[Unit]
+Description=Copy the databases of the automation stack
+Requires=automation-stack.service
+After=automation-stack.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/automation-stack
+ExecStart=/opt/automation-stack/stack backup

@@ -1,0 +1,4 @@
+*
+!requirements.txt
+!src/policy_service/*.py
+!src/policy_service/*.toml

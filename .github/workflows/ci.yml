@@ -1,0 +1,21 @@
+name: ci
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: ./stack; ./stack init; ls -la secrets; docker compose version; docker compose config -q
+      - run: COMPOSE_PROFILES=observability docker compose up -d --build --wait --wait-timeout 240 || true
+      - if: always()
+        run: |
+          COMPOSE_PROFILES=observability docker compose ps -a
+          COMPOSE_PROFILES=observability docker compose logs --no-color --tail 40
+      - if: always()
+        run: |
+          docker compose exec -T n8n sh -c 'id; ls -la /home/node/.n8n; n8n --help | head -60; which wget curl node; n8n publish:workflow --help; n8n import:credentials --help'
+          docker compose exec -T postgres psql -d office -c '\dp' -c 'select * from enquiry_numbers'
+          curl -sk --resolve forms.localhost:8443:127.0.0.1 -o /dev/null -w "%{http_code}\n" https://forms.localhost:8443/
+          curl -sk --resolve office.localhost:9443:127.0.0.1 -o /dev/null -w "%{http_code}\n" https://office.localhost:9443/healthz

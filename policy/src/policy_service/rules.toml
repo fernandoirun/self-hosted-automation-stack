@@ -1,0 +1,57 @@
+# What this business may and may not say in a first reply.
+# Change the rules here, run the tests, rebuild. No workflow needs to be touched.
+
+[limits]
+message_max = 4000
+draft_min = 40
+draft_max = 1200
+requests_per_minute = 60
+
+[business]
+name = "Lumen Electrical"          # invented company
+allowed_domains = ["lumen.example"]
+
+# First match wins, so the order matters: "no power" is urgent even if it also says "quote".
+[[categories]]
+name = "urgent"
+words = ["no power", "sparks", "burning smell", "electric shock", "sin luz", "chispas", "huele a quemado", "calambre"]
+
+[[categories]]
+name = "complaint"
+words = ["complaint", "unhappy", "not working since", "queja", "reclamación", "mal hecho", "sigue sin funcionar"]
+
+[[categories]]
+name = "invoice"
+words = ["invoice", "receipt", "factura", "recibo"]
+
+[[categories]]
+name = "appointment"
+words = ["appointment", "reschedule", "what day", "cita", "cambiar el día", "qué día"]
+
+[[categories]]
+name = "quote"
+words = ["quote", "how much", "price", "install", "presupuesto", "cuánto", "precio", "instalar"]
+
+[replies.en]
+subject = "We have your message"
+greeting = "Hello {name},"
+greeting_without_name = "Hello,"
+closing = "Thank you,\nLumen Electrical"
+quote = "Thank you for getting in touch about this work. To prepare a quote we need to see the installation first. Which mornings suit you this week?"
+appointment = "We have your request about the appointment. We are checking the calendar and will confirm the day and time in our next message."
+invoice = "We have your question about the invoice. We are looking it up and will write back with the answer."
+complaint = "We are sorry this went wrong. The person in charge will read your message today and call you to put it right."
+urgent = "If there is a burning smell or sparks, switch off the main breaker and do not touch the panel. We are reading your message now and will call you."
+other = "We have your message and a person will read it today. We will write back with an answer."
+
+[replies.es]
+subject = "Hemos recibido tu mensaje"
+greeting = "Hola, {name}:"
+greeting_without_name = "Hola:"
+closing = "Gracias,\nLumen Electrical"
+quote = "Gracias por escribirnos sobre este trabajo. Para preparar el presupuesto necesitamos ver antes la instalación. ¿Qué mañanas te vienen bien esta semana?"
+appointment = "Hemos recibido lo de tu cita. Miramos la agenda y te confirmamos el día y la hora en el próximo mensaje."
+invoice = "Hemos recibido tu duda sobre la factura. La buscamos y te contestamos."
+complaint = "Sentimos que haya salido mal. La persona responsable leerá hoy tu mensaje y te llamará para arreglarlo."
+urgent = "Si huele a quemado o ves chispas, baja el interruptor general y no toques el cuadro. Estamos leyendo tu mensaje y te llamamos."
+other = "Hemos recibido tu mensaje y hoy lo lee una persona. Te contestamos en cuanto lo veamos."

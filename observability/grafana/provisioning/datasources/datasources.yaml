@@ -1,0 +1,14 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    url: http://prometheus:9090
+    isDefault: true
+  - name: Office
+    uid: office
+    type: grafana-postgresql-datasource
+    url: postgres:5432
+    user: reader
+    jsonData: { database: office, sslmode: disable, postgresVersion: 1700 }
+    secureJsonData: { password: "$__file{/run/secrets/db_reader}" }

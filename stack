@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# One place for everything you do to this stack. Run ./stack with no arguments for the list.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+umask 077
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'stack: %s\n' "$*" >&2; exit 1; }
+compose() { docker compose "$@"; }
+env_value() { sed -n "s/^$1=//p" .env | tail -1; }
+
+cmd_init() { # create .env and one random secret per job
+  command -v openssl >/dev/null || die "openssl is needed to create the secrets"
+  [ -f .env ] || cp .env.example .env
+  # The folder is closed to everybody else on this machine. The files inside are readable because
+  # each container reads its own secret as its own user.
+  mkdir -p secrets && chmod 700 secrets
+  local name
+  for name in db_admin db_n8n db_office db_reader n8n_encryption_key policy_token grafana_admin; do
+    if [ ! -s "secrets/$name" ]; then
+      printf '%s' "$(openssl rand -hex 32)" > "secrets/$name"
+      say "created secrets/$name"
+    fi
+    chmod 644 "secrets/$name"
+  done
+}
+
+cmd_up() { # start everything, wait until it is healthy and load the workflows
+  cmd_init
+  compose up --detach --build --wait --wait-timeout 300
+  cmd_load
+  say "office:  https://$(env_value OFFICE_HOST):$(env_value OFFICE_PORT)"
+  say "mail:    https://$(env_value OFFICE_HOST):$(env_value OFFICE_PORT)/mail"
+  say "public:  POST https://$(env_value PUBLIC_HOST):$(env_value PUBLIC_PORT)/enquiry"
+}
+
+cmd_load() { # load credentials and workflows into n8n (safe to repeat)
+  local ids
+  scripts/credentials.sh | compose exec -T n8n sh -c \
+    'cat > /tmp/credentials.json && n8n import:credentials --input=/tmp/credentials.json; status=$?; rm -f /tmp/credentials.json; exit $status' >/dev/null
+  local file
+  for file in n8n/workflows/*.json; do
+    compose exec -T n8n sh -c 'cat > /tmp/workflow.json && n8n import:workflow --input=/tmp/workflow.json' < "$file" >/dev/null
+    ids="$(sed -n 's/^  "id": "\([A-Za-z0-9]*\)",$/\1/p' "$file" | head -1)"
+    compose exec -T n8n n8n publish:workflow --id="$ids" >/dev/null
+  done
+  compose restart n8n >/dev/null
+  compose up --detach --wait --wait-timeout 180 n8n >/dev/null
+  say "loaded $(ls n8n/workflows/*.json | wc -l) workflows"
+}
+
+cmd_model() { # download the language model for the "ai" profile
+  # The model runs without internet, so the download happens once, in a throwaway container that has it.
+  local model image; model="$(env_value MODEL)"
+  image="$(compose --profile ai config --images | grep '^ollama/')"
+  compose --profile ai create model >/dev/null
+  docker run --rm --volume automation-stack_model-data:/root/.ollama --entrypoint sh "$image" -c \
+    "ollama serve >/dev/null 2>&1 & until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull $model"
+}
+
+cmd_backup() { # copy both databases to backups/<date> and check the copy can be read
+  local stamp dir db
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"; dir="backups/$stamp"
+  mkdir -p "$dir.partial"
+  trap 'rm -rf "$dir.partial"' EXIT
+  for db in n8n office; do
+    compose exec -T postgres pg_dump --format=custom "$db" > "$dir.partial/$db.dump"
+    compose exec -T postgres pg_restore --list < "$dir.partial/$db.dump" >/dev/null || die "the copy of $db cannot be read"
+  done
+  # n8n credentials are useless without this key. The copy says which one it needs, not what it is.
+  sha256sum < secrets/n8n_encryption_key | cut -c1-16 > "$dir.partial/needs-key"
+  (cd "$dir.partial" && sha256sum n8n.dump office.dump needs-key > SHA256SUMS)
+  mv "$dir.partial" "$dir"
+  trap - EXIT
+  compose exec -T postgres psql -q -d office -c "INSERT INTO backups (bytes) VALUES ($(du -sb "$dir" | cut -f1))"
+  # Keep the last 14.
+  find backups -mindepth 1 -maxdepth 1 -type d -name '20*Z' | sort | head -n -14 | xargs -r rm -rf --
+  say "$dir ($(du -sh "$dir" | cut -f1))"
+}
+
+cmd_restore() { # restore <backups/date> --yes: replace both databases with a copy
+  local dir="${1:-}" db
+  [ -d "$dir" ] || die "usage: ./stack restore backups/<date> --yes"
+  (cd "$dir" && sha256sum --check --quiet SHA256SUMS) || die "the copy is damaged, nothing has been touched"
+  [ "$(cat "$dir/needs-key")" = "$(sha256sum < secrets/n8n_encryption_key | cut -c1-16)" ] \
+    || die "this copy needs another n8n_encryption_key, nothing has been touched"
+  [ "${2:-}" = "--yes" ] || die "this replaces the current data. Add --yes if you mean it"
+  compose stop n8n >/dev/null
+  for db in n8n office; do
+    compose exec -T postgres pg_restore --clean --if-exists --single-transaction --exit-on-error --dbname "$db" < "$dir/$db.dump"
+  done
+  compose up --detach --wait --wait-timeout 180 >/dev/null
+  say "restored $dir"
+}
+
+cmd_check() { # is it healthy, closed and backed up?
+  local failed=0
+  report() { if eval "$2" >/dev/null 2>&1; then say "ok    $1"; else say "FAIL  $1"; failed=1; fi; }
+  local public office
+  public="--insecure --silent --max-time 5 --resolve $(env_value PUBLIC_HOST):$(env_value PUBLIC_PORT):$(env_value PUBLIC_BIND) https://$(env_value PUBLIC_HOST):$(env_value PUBLIC_PORT)"
+  office="$(env_value OFFICE_HOST)"
+  report "every container is healthy"             '[ -z "$(docker compose ps --format "{{.Health}}" | grep -v "^healthy$" | grep .)" ]'
+  report "n8n has no way out to the internet"     '! docker compose exec -T n8n node -e "fetch(\"https://example.com\",{signal:AbortSignal.timeout(4000)}).then(()=>process.exit(0),()=>process.exit(1))"'
+  report "the public door hides the editor"       '[ "$(curl -o /dev/null -w "%{http_code}" '"$public"'/)" = 404 ]'
+  report "the public door does not know the office" '! curl --fail '"${public% *}"' --header "Host: '"$office"'" '"${public##* }"'/healthz'
+  report "nothing runs with extra privileges"     '! docker compose ps -q | xargs docker inspect -f "{{.HostConfig.Privileged}} {{.HostConfig.ReadonlyRootfs}}" | grep -v "^false true$"'
+  report "the secrets folder is closed"           '[ "$(stat -c %a secrets)" = 700 ]'
+  report "there is a copy from the last 26 hours" '[ -n "$(find backups -mindepth 1 -maxdepth 1 -type d -name "20*Z" -mmin -1560)" ]'
+  return $failed
+}
+
+cmd_logs() { # follow the logs of everything, or of one service
+  compose logs --follow --tail 100 "$@"
+}
+
+cmd_down() { # stop everything and keep the data
+  compose --profile ai --profile observability down
+}
+
+usage() {
+  say "usage: ./stack <command>"; say ""
+  sed -n 's/^cmd_\([a-z]*\)() { # \(.*\)$/  \1|\2/p' "$0" | awk -F'|' '{ printf "%-10s %s\n", $1, $2 }'
+}
+
+command="${1:-}"; [ $# -gt 0 ] && shift
+if declare -F "cmd_$command" >/dev/null; then "cmd_$command" "$@"; else usage; [ -z "$command" ] || exit 2; fi

@@ -1,0 +1,31 @@
+[project]
+name = "policy-service"
+version = "1.0.0"
+description = "Decides what a first reply may say and who it may go to."
+requires-python = ">=3.13"
+dependencies = ["fastapi", "prometheus-client", "uvicorn"]
+
+[project.optional-dependencies]
+dev = ["httpx", "pytest", "ruff"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.package-data]
+policy_service = ["rules.toml"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "PT", "SIM", "RUF"]
+ignore = ["RUF001"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105"]

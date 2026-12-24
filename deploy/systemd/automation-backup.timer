@@ -1,0 +1,11 @@
+[Unit]
+Description=Every night at 03:15
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+RandomizedDelaySec=10m
+# If the machine was off at that time, do it as soon as it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

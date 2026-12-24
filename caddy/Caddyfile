@@ -1,0 +1,58 @@
+{
+	admin off
+	auto_https disable_redirects
+	servers {
+		metrics
+	}
+}
+
+(headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}
+
+# The public door: one path, one method, 16 KB. Everything else does not exist.
+{$PUBLIC_HOST}:8443 {
+	tls {$TLS_MODE}
+	import headers
+
+	@enquiry {
+		method POST
+		path /enquiry
+	}
+	handle @enquiry {
+		request_body {
+			max_size 16KB
+		}
+		rewrite * /webhook/enquiry
+		reverse_proxy n8n:5678
+	}
+	handle {
+		respond 404
+	}
+}
+
+# The office door: the editor, the approvals, the mail and the panels.
+{$OFFICE_HOST}:9443 {
+	tls {$TLS_MODE}
+	import headers
+
+	handle /mail* {
+		reverse_proxy mailpit:8025
+	}
+	handle /grafana* {
+		reverse_proxy grafana:3000
+	}
+	handle {
+		reverse_proxy n8n:5678
+	}
+}
+
+# Only Prometheus asks for this, from the inside.
+http://:9180 {
+	metrics /metrics
+}

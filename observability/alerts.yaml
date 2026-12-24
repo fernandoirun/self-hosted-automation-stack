@@ -1,0 +1,29 @@
+groups:
+  - name: automation-stack
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} does not answer"
+          runbook: "docs/runbook.md#a-service-does-not-answer"
+
+      - alert: ModelKeepsBreakingTheRules
+        expr: |
+          sum(increase(policy_drafts_total{author="model",result="refused"}[1h]))
+            / sum(increase(policy_drafts_total{author="model"}[1h])) > 0.5
+          and sum(increase(policy_drafts_total{author="model"}[1h])) >= 5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than half of the model's drafts are refused; people are getting the plain template"
+          runbook: "docs/runbook.md#the-model-keeps-breaking-the-rules"
+
+      - alert: Flood
+        expr: sum(rate(policy_enquiries_total[5m])) * 60 > 30
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 30 enquiries a minute for five minutes"
+          runbook: "docs/runbook.md#a-flood-of-enquiries"
