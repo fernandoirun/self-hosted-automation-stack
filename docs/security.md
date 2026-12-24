@@ -6,20 +6,20 @@ Four people to think about: a stranger on the internet, a customer who writes so
 
 Each row says what stops it and where that is checked. If there is no check, it says so.
 
-| What could happen | What stops it | Checked in |
-|---|---|---|
-| A stranger finds the n8n editor | The public door serves one path. The editor is on another port, which can live on a VPN address | `test_the_public_door_serves_one_thing` |
-| The first visitor becomes the owner of n8n | The owner is created before the first start, with a random password | `test_the_owner_already_exists` |
-| A customer hides an order in the message | The model has no tools, no keys and no addresses. Whatever it writes is one paragraph that goes through the rules and then to a person | `test_a_message_with_an_order_inside…` |
-| A customer draws a fake "Approve" button | The approval page shows their message as text | `test_a_customer_cannot_draw_a_button…` |
-| A mail scanner opens the approval link | Opening shows a form. Only submitting it decides | `test_nothing_goes_out_until…` |
-| Somebody clicks twice, or two people answer | The database hands an enquiry over once | the same test |
-| Somebody changes the workflow and skips the approval | The workflow's database user can only call six functions, and each one demands the state before it | `test_the_workflow_role_cannot_skip_the_approval` |
-| The model invents a price | The rules refuse the draft and the template goes on | `policy/tests` |
-| A container is taken over | No route to the internet, read-only disk, no privileges, one secret each | `test_there_is_no_way_out…` and `./stack check` |
-| The disk dies | Nightly copy, checked when made. Restoring it is part of the tests | `test_a_copy_brings_everything_back…` |
-| It breaks and nobody notices | An email that does not go through n8n, because n8n may be what is broken | `tests/test_alerts.py` |
-| An image has a known hole | Pinned by digest, weekly proposals, and a scan of what we build | the `known-holes` job |
+| What could happen | What stops it |
+|---|---|
+| **A stranger finds the n8n editor** | The public door serves one path. The editor is on another port, which can live on a VPN address.<br><sub>Checked in `test_the_public_door_serves_one_thing`</sub> |
+| **The first visitor becomes the owner of n8n** | The owner is created before the first start, with a random password.<br><sub>Checked in `test_the_owner_already_exists`</sub> |
+| **A customer hides an order in the message** | The model has no tools, no keys and no addresses. Whatever it writes is one paragraph that goes through the rules and then to a person.<br><sub>Checked in `test_a_message_with_an_order_inside…`</sub> |
+| **A customer draws a fake "Approve" button** | The approval page shows their message as text.<br><sub>Checked in `test_a_customer_cannot_draw_a_button…`</sub> |
+| **A mail scanner opens the approval link** | Opening shows a form. Only submitting it decides.<br><sub>Checked in `test_nothing_goes_out_until…`</sub> |
+| **Somebody clicks twice, or two people answer** | The database hands an enquiry over once.<br><sub>Checked in the same test</sub> |
+| **Somebody changes the workflow and skips the approval** | The workflow's database user can only call six functions, and each one demands the state before it.<br><sub>Checked in `test_the_workflow_role_cannot_skip_the_approval`</sub> |
+| **The model invents a price** | The rules refuse the draft and the template goes on.<br><sub>Checked in `policy/tests`</sub> |
+| **A container is taken over** | No route to the internet, read-only disk, no privileges, one secret each.<br><sub>Checked in `test_there_is_no_way_out…` and `./stack check`</sub> |
+| **The disk dies** | Nightly copy, checked when made. Restoring it is part of the tests.<br><sub>Checked in `test_a_copy_brings_everything_back…`</sub> |
+| **It breaks and nobody notices** | An email that does not go through n8n, because n8n may be what is broken.<br><sub>Checked in `tests/test_alerts.py`</sub> |
+| **An image has a known hole** | Pinned by digest, weekly proposals, and a scan of what we build.<br><sub>Checked in the `known-holes` job</sub> |
 
 ## What this does not cover
 

@@ -42,11 +42,9 @@ docker compose exec postgres psql -d office -c \
   "SELECT id, status, received_at FROM enquiries WHERE status IN ('waiting', 'approved', 'sending') ORDER BY 3"
 ```
 
-| State | What happened | What to do |
-|---|---|---|
-| `waiting` | Nobody has decided, or the decision did not arrive | Open the link in the first email again. If it no longer works, answer by hand |
-| `approved` | Approved, not taken out of the queue | Nothing was sent. Answer by hand |
-| `sending` | It stopped while sending | **Look in the mail server before anything else.** It may have gone out |
+- **`waiting`**: nobody has decided, or the decision did not arrive. Open the link in the first email again. If it no longer works, answer by hand.
+- **`approved`**: approved, not taken out of the queue. Nothing was sent. Answer by hand.
+- **`sending`**: it stopped while sending. **Look in the mail server before anything else.** It may have gone out.
 
 An enquiry is never sent again by itself. We prefer one reply missing, that a person will see here, to the same reply twice.
 

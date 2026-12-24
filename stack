@@ -43,7 +43,7 @@ cmd_up() { # start everything, wait until it is healthy and load the workflows
 cmd_load() { # load credentials and workflows into n8n (safe to repeat)
   local ids
   scripts/credentials.sh | compose exec -T n8n sh -c \
-    'cat > /tmp/credentials.json && n8n import:credentials --input=/tmp/credentials.json; status=$?; rm -f /tmp/credentials.json; exit $status' >/dev/null
+    'trap "rm -f /tmp/credentials.json" EXIT; cat > /tmp/credentials.json && n8n import:credentials --input=/tmp/credentials.json' >/dev/null
   local file loaded=0
   for file in n8n/workflows/*.json; do
     compose exec -T n8n sh -c 'cat > /tmp/workflow.json && n8n import:workflow --input=/tmp/workflow.json' < "$file" >/dev/null
