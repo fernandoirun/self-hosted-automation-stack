@@ -22,9 +22,9 @@ Author = Literal["model", "person"]
 EMAIL = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+$")
 
 URL = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
-BARE_DOMAIN = re.compile(
-    r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|es|io|co|info|biz|xyz|top|app|dev|example)\b", re.IGNORECASE
-)
+# Any word, a dot and letters: mail programs turn "evil.ru" into a link by themselves. It also catches a
+# missing space after a full stop. That is fine: the template goes on and nobody clicks on a surprise.
+BARE_DOMAIN = re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,24}\b")
 MONEY = re.compile(r"(?:[€$£]\s?\d|\d[\d.,]*\s?(?:€|\$|£|eur\b|euros?\b|usd\b|dollars?\b|pounds?\b))", re.IGNORECASE)
 IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){3,7}\b")
 PHONE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{7,}\d(?!\w)")
@@ -131,10 +131,12 @@ def draft_from_model(
 
 
 def read_enquiry(payload: dict[str, Any], rules: dict[str, Any]) -> Enquiry:
-    name = clean(str(payload.get("name") or ""), one_line=True)
-    email = str(payload.get("email") or "").strip()
-    message = clean(str(payload.get("message") or ""))
-    language = payload.get("language") if payload.get("language") in rules["replies"] else "en"
+    # Anything can arrive here. What is not text counts as missing.
+    given = {key: value for key, value in payload.items() if isinstance(value, str)}
+    name = clean(given.get("name", ""), one_line=True)
+    email = given.get("email", "").strip()
+    message = clean(given.get("message", ""))
+    language = given.get("language") if given.get("language") in rules["replies"] else "en"
 
     if payload.get("website"):  # a field people never see; only bots fill it in
         return Enquiry(accepted=False, reason="spam")
@@ -204,7 +206,7 @@ def check_draft(
         reasons.append("recipient")
     if not subject.strip() or len(subject) > 120 or re.search(r"[\r\n]", subject):
         reasons.append("subject")
-    if clean(body) != body.replace("\r\n", "\n").strip():
+    if any(c != "\n" and c != "\t" and unicodedata.category(c) in {"Cc", "Cf"} for c in body.replace("\r\n", "\n")):
         reasons.append("hidden_characters")
     if not body.strip() or len(body) > rules["limits"]["draft_max"]:
         reasons.append("length")

@@ -1,8 +1,12 @@
-# Three networks and two doors.
+# Four networks and two doors.
 #
 #   edge   the only network with a way out: Caddy
-#   app    n8n, the rules, the mail server       (internal: no route to the internet)
-#   data   Postgres and those who may ask it     (internal: no route to the internet)
+#   app    n8n, the rules, the model              (internal: no route to the internet)
+#   data   Postgres and those who may ask it      (internal: no route to the internet)
+#   mail   the mail server and those who write    (internal: no route to the internet)
+#
+# The mail server has its own network because the notices carry the link that approves a reply:
+# whoever reads that mail can decide, so the rules, the model and the panels cannot reach it.
 #
 # The public door serves one path. The office door is a different port, so it can be published
 # on a different address (a VPN one) and does not depend on a host name being secret.
@@ -32,11 +36,12 @@ services:
       PUBLIC_HOST: ${PUBLIC_HOST:-forms.localhost}
       OFFICE_HOST: ${OFFICE_HOST:-office.localhost}
       TLS_MODE: ${TLS_MODE:-internal}
+      OFFICE_TLS_MODE: ${OFFICE_TLS_MODE:-internal}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
     tmpfs: [/config, /tmp]
-    networks: [edge, app]
+    networks: [edge, app, mail]
     mem_limit: 128m
     depends_on:
       n8n: { condition: service_healthy }
@@ -86,7 +91,7 @@ services:
       - n8n-data:/home/node/.n8n
     # Without an owner, this folder comes back as root's after a restart and n8n cannot start.
     tmpfs: ["/tmp", "/home/node/.cache:uid=1000,gid=1000,mode=0700"]
-    networks: [app, data]
+    networks: [app, data, mail]
     mem_limit: 1g
     pids_limit: 256
     healthcheck:
@@ -134,7 +139,7 @@ services:
     pids_limit: 64
 
   # Catches every email so the demo cannot write to a real person.
-  # In production this service goes away and the SMTP credential in n8n points at your provider.
+  # In production a relay takes its place (SMTP_HOST in .env), so n8n still has no way out.
   mailpit:
     <<: *hardened
     image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
@@ -147,7 +152,7 @@ services:
       MP_SMTP_AUTH_ALLOW_INSECURE: "true"
       MP_DISABLE_VERSION_CHECK: "true"
     tmpfs: ["/data:uid=10001,gid=10001", "/tmp"]
-    networks: [app]
+    networks: [mail]
     mem_limit: 128m
 
   # --- optional: a language model that runs here, so no enquiry leaves the machine -------------
@@ -197,7 +202,7 @@ services:
     volumes:
       - ./observability/alertmanager.yaml:/etc/alertmanager/alertmanager.yaml:ro
     tmpfs: ["/alertmanager:uid=65534,gid=65534"]
-    networks: [app]
+    networks: [app, mail]
     mem_limit: 128m
 
   grafana:
@@ -227,6 +232,7 @@ networks:
   edge: {}
   app: { internal: true }
   data: { internal: true }
+  mail: { internal: true }
 
 volumes:
   caddy-data:

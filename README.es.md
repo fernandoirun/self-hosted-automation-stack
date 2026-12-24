@@ -9,9 +9,9 @@ Las consultas de una empresa pequeña, contestadas desde su propio servidor. Alg
 La empresa, Lumen Electrical, es inventada. Lo demás funciona: una orden lo levanta y, en cada cambio, GitHub lo levanta desde cero, lo usa, lo ataca, lo destruye y lo recupera de una copia.
 
 <picture>
+  <source media="(min-width: 601px) and (prefers-color-scheme: dark)" srcset="docs/images/architecture-es-dark.png">
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/architecture-es-dark-mobile.png">
   <source media="(max-width: 600px)" srcset="docs/images/architecture-es-light-mobile.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-es-dark.png">
   <img src="docs/images/architecture-es-light.png" alt="La clientela y la oficina entran por dos puertas en Caddy. Detrás, en una red sin salida a internet: n8n, el servicio de reglas, un modelo en local opcional, el correo y los paneles. PostgreSQL está en su propia red y guarda el orden de los pasos.">
 </picture>
 
@@ -65,9 +65,9 @@ El flujo está en [`n8n/workflows/`](n8n/workflows). Impórtalo en cualquier n8n
 
 ## Cinco decisiones, y por qué
 
-### 1. El flujo no puede saltarse la aprobación, ni por error
+### 1. El orden vive en la base de datos, no en el dibujo
 
-Dibujar los pasos en el orden correcto no es una garantía: cualquiera puede mover una flecha. Por eso el orden vive en la base de datos. El usuario de n8n no puede tocar la tabla. Solo puede llamar a seis funciones, y cada una exige el estado anterior:
+Dibujar los pasos en el orden correcto no es una garantía: cualquiera puede mover una flecha sin darse cuenta. Por eso el usuario de n8n no puede tocar la tabla. Solo puede llamar a seis funciones, y cada una exige el estado anterior:
 
 ```sql
 UPDATE enquiries e SET status = 'sending' WHERE e.id = p_id AND e.status = 'approved'
@@ -83,6 +83,8 @@ ERROR:  enquiry 6f1c… is not approved
 office=> UPDATE enquiries SET status = 'approved';
 ERROR:  permission denied for table enquiries
 ```
+
+Esto para errores, dobles clics y ejecuciones repetidas. No para a quien tenga la contraseña del editor, que podría dibujar un flujo que se aprobase solo: por eso el editor está detrás de la puerta de la oficina.
 
 [`postgres/init/20-office.sql`](postgres/init/20-office.sql)
 

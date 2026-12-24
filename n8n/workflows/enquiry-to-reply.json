@@ -58,7 +58,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ $json.body }}",
+        "jsonBody": "={{ { name: $json.body?.name, email: $json.body?.email, message: $json.body?.message, language: $json.body?.language, website: $json.body?.website, client: $json.headers['x-forwarded-for'] } }}",
         "options": {
           "timeout": 5000
         }

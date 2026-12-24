@@ -228,6 +228,12 @@ def test_there_is_no_way_out_to_the_internet(service, command):
     assert inside(service, *command, check=False).returncode != 0
 
 
+def test_the_rules_cannot_even_find_the_mail_that_carries_the_approval_links():
+    find = "import socket; socket.gethostbyname('{}')"
+    assert "gaierror" in inside("policy", "python", "-c", find.format("mailpit"), check=False).stderr
+    assert inside("policy", "python", "-c", find.format("n8n")).returncode == 0  # so the question is a fair one
+
+
 # --- the database keeps the order of the steps, whatever the workflow does -----------------------
 
 
@@ -261,7 +267,12 @@ def test_a_copy_brings_everything_back_even_a_decision_that_was_waiting():
     run("./stack", "up")
     assert status_of(address) == ""
 
+    # As if a newer n8n had been here: a table the copy knows nothing about, tied to one it does.
+    newer = "CREATE TABLE from_a_newer_version (id varchar REFERENCES workflow_entity (id))"
+    inside("postgres", "psql", "-q", "-d", "n8n", "-c", newer)
+
     run("./stack", "restore", copy, "--yes")
+    assert "from_a_newer_version" not in inside("postgres", "psql", "-d", "n8n", "-c", "\\dt").stdout
     assert status_of(address) == "waiting"
     assert decide(link, "Send it") == 200  # the link from before the disaster still works
     wait_for(lambda: mail_to(address))
@@ -274,3 +285,21 @@ def test_a_damaged_copy_is_refused_before_touching_anything():
     answer = run("./stack", "restore", str(copy.relative_to(ROOT)), "--yes", check=False)
     assert answer.returncode != 0
     assert "nothing has been touched" in answer.stderr
+
+
+def test_one_visitor_cannot_use_up_everybodys_turn():
+    # Saying to be somebody else does not help: the address is the one Caddy sees.
+    def write(n: int) -> int:
+        headers = {"Content_Type": "application/json", "X_Forwarded_For": f"203.0.113.{n}"}
+        return http("POST", f"{PUBLIC}/enquiry", b'{"website": "x"}', **headers)[0]
+
+    assert [write(n) for n in range(12)] == [422] * 10 + [503] * 2
+
+
+def test_the_check_notices_that_something_is_missing():
+    assert run("./stack", "check").returncode == 0
+    run("docker", "compose", "stop", "policy")
+    answer = run("./stack", "check", check=False)
+    run("docker", "compose", "up", "--detach", "--no-deps", "--wait", "policy")
+    assert answer.returncode != 0
+    assert "FAIL  every container is healthy" in answer.stdout

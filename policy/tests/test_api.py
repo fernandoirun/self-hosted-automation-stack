@@ -43,10 +43,34 @@ def test_a_field_nobody_expects_is_an_error_not_a_surprise(client):
     assert client.post("/v1/drafts/check", json=draft, headers=AUTH).status_code == 422
 
 
-def test_a_flood_is_cut_short(client):
-    codes = [client.post("/v1/enquiries", json=ENQUIRY, headers=AUTH).status_code for _ in range(61)]
-    assert codes[:60] == [200] * 60
-    assert codes[60] == 429
+def test_one_visitor_cannot_use_up_everybodys_turn(client):
+    def write(address: str) -> int:
+        return client.post("/v1/enquiries", json=ENQUIRY | {"client": address}, headers=AUTH).status_code
+
+    assert [write("203.0.113.1") for _ in range(12)] == [200] * 10 + [429] * 2
+    assert write("203.0.113.2") == 200
+
+
+def test_a_flood_from_many_places_is_cut_short(client):
+    codes = [
+        client.post("/v1/enquiries", json=ENQUIRY | {"client": f"203.0.113.{n}"}, headers=AUTH).status_code
+        for n in range(61)
+    ]
+    assert codes == [200] * 60 + [429]
+
+
+@pytest.mark.parametrize("wrong", [{"name": 5}, {"name": {"a": 1}}, {"message": ["x"]}, {"email": None}])
+def test_nonsense_is_refused_and_not_an_error(client, wrong):
+    answer = client.post("/v1/enquiries", json=ENQUIRY | wrong, headers=AUTH)
+    assert answer.status_code == 200
+    assert (answer.json()["accepted"], answer.json()["reason"]) == (False, next(iter(wrong)))
+
+
+def test_a_language_we_do_not_speak_gets_english(client):
+    for language in ("pt-BR-x-long", 7, ["es"]):
+        answer = client.post("/v1/enquiries", json=ENQUIRY | {"language": language}, headers=AUTH).json()
+        assert answer["accepted"]
+        assert answer["language"] == "en"
 
 
 def test_a_short_token_is_refused_at_start(tmp_path, monkeypatch):

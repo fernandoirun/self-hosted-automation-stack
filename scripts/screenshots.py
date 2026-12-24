@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
@@ -43,10 +43,25 @@ def link_for(address: str) -> str:
     return next(word for word in notice["Text"].split() if "/form-waiting/" in word)
 
 
+def around(page: Page, selector: str, margin: int = 12) -> dict[str, float]:
+    """The rectangle that holds every element that matches, with a little air."""
+    boxes = [box for item in page.locator(selector).all() if (box := item.bounding_box())]
+    left, top = min(box["x"] for box in boxes), min(box["y"] for box in boxes)
+    right, bottom = max(box["x"] + box["width"] for box in boxes), max(box["y"] + box["height"] for box in boxes)
+    return {
+        "x": left - margin,
+        "y": top - margin,
+        "width": right - left + 2 * margin,
+        "height": bottom - top + 2 * margin,
+    }
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for name, email, language, message in PEOPLE:
-        assert write_in(name=name, email=email, language=language, message=message)[0] == 202
+        # A visitor has ten turns a minute, and the tests may have just used some.
+        while write_in(name=name, email=email, language=language, message=message)[0] != 202:
+            time.sleep(5)
     decide(
         link_for("joan@example.com"),
         "Send it",
@@ -68,7 +83,7 @@ def main() -> None:
         page.set_viewport_size({"width": 900, "height": 760})
         page.goto(link_for("ana@example.com"))
         page.wait_for_load_state("networkidle")
-        page.screenshot(path=OUT / "approval-form.png", full_page=True)
+        page.locator("form.card").screenshot(path=OUT / "approval-form.png")
 
         page.set_viewport_size({"width": 1200, "height": 760})
         notice = wait_for(lambda: mail_to("office@lumen.example", containing="tom@example.com"))[0]
@@ -88,11 +103,11 @@ def main() -> None:
         time.sleep(4)
         page.keyboard.press("1")
         time.sleep(2)
-        page.screenshot(path=OUT / "workflow-page.png")
-        page.locator("[data-test-id=canvas-wrapper]").first.screenshot(path=OUT / "workflow.png")
-        page.goto(f"{OFFICE}/workflow/enquirytoreply01/executions")
-        time.sleep(6)
-        page.screenshot(path=OUT / "executions.png")
+        tips = page.get_by_text("Ignore for all workflows")
+        if tips.is_visible():
+            tips.click()
+            time.sleep(1)
+        page.screenshot(path=OUT / "workflow.png", clip=around(page, ".vue-flow__node"))
 
         page.set_viewport_size({"width": 1400, "height": 1000})
         page.goto(f"{OFFICE}/grafana/login")

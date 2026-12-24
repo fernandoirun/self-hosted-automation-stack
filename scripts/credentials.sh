@@ -3,6 +3,7 @@
 # stores them, so they never sit in the repository or in a workflow.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+env_value() { sed -n "s/^$1=//p" .env | tail -1; }
 
 cat <<JSON
 [
@@ -25,7 +26,7 @@ cat <<JSON
     "id": "officemail000001",
     "name": "Office mail",
     "type": "smtp",
-    "data": { "host": "mailpit", "port": 1025, "secure": false, "disableStartTls": true, "user": "", "password": "" }
+    "data": { "host": "$(env_value SMTP_HOST)", "port": $(env_value SMTP_PORT), "secure": false, "disableStartTls": true, "user": "", "password": "" }
   }
 ]
 JSON

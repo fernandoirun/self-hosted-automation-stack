@@ -1,6 +1,7 @@
 {
 	admin off
 	auto_https disable_redirects
+	https_port 8443
 	servers {
 		metrics
 	}
@@ -18,6 +19,7 @@
 # The public door: one path, one method, 16 KB. Everything else does not exist.
 {$PUBLIC_HOST}:8443 {
 	tls {$TLS_MODE}
+	log
 	import headers
 
 	@enquiry {
@@ -38,13 +40,13 @@
 
 # Asking the public door for the office by name gets the same answer as anything else.
 {$OFFICE_HOST}:8443 {
-	tls {$TLS_MODE}
+	tls {$OFFICE_TLS_MODE}
 	respond 404
 }
 
 # The office door: the editor, the approvals, the mail and the panels.
 {$OFFICE_HOST}:9443 {
-	tls {$TLS_MODE}
+	tls {$OFFICE_TLS_MODE}
 	import headers
 
 	handle /mail* {

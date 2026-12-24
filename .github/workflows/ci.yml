@@ -39,7 +39,7 @@ jobs:
           mkdir -p secrets && for s in db_admin db_n8n db_office db_reader n8n_encryption_key n8n_owner_hash policy_token grafana_admin; do echo x > secrets/$s; done
           docker compose --profile ai --profile observability config --quiet
           image() { sed -n "s|^    image: \($1:.*\)$|\1|p" compose.yaml; }
-          docker run --rm -e PUBLIC_HOST=a.localhost -e OFFICE_HOST=b.localhost -e TLS_MODE=internal -v "$PWD/caddy:/etc/caddy:ro" "$(image caddy)" caddy validate --config /etc/caddy/Caddyfile
+          docker run --rm -e PUBLIC_HOST=a.localhost -e OFFICE_HOST=b.localhost -e TLS_MODE=you@example.com -e OFFICE_TLS_MODE=internal -v "$PWD/caddy:/etc/caddy:ro" "$(image caddy)" caddy validate --config /etc/caddy/Caddyfile
           docker run --rm -v "$PWD/observability:/o:ro" -w /o --entrypoint promtool "$(image prom/prometheus)" test rules alerts_test.yaml
           sudo ln -s "$PWD" /opt/automation-stack && systemd-analyze verify deploy/systemd/*
 
@@ -53,10 +53,31 @@ jobs:
         run: time ./stack up
       - name: Use it, attack it, destroy it and bring it back
         run: pip install --quiet pytest && python -m pytest tests/test_stack.py -v --tb=short
-      - name: Its own check
-        run: ./stack check
+      - name: A copy, and its own check
+        run: ./stack backup && ./stack check
       - if: failure()
         run: docker compose ps -a; docker compose logs --no-color --tail 60
+
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Install it like on a real server
+        run: |
+          sudo cp -r . /opt/automation-stack && cd /opt/automation-stack
+          sudo ./stack up
+          sudo cp deploy/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload
+          sudo systemctl enable --now automation-stack.service automation-backup.timer
+      - name: The nightly copy, and a restart
+        run: |
+          sudo systemctl start automation-backup.service
+          sudo systemctl restart automation-stack.service
+          systemctl list-timers automation-backup.timer
+          cd /opt/automation-stack && sudo ./stack check
+      - if: failure()
+        run: journalctl --no-pager -u automation-stack -u automation-backup | tail -40; cd /opt/automation-stack && sudo docker compose ps -a
 
   observability:
     runs-on: ubuntu-24.04

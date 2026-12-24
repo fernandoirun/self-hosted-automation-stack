@@ -14,7 +14,7 @@ Each row says what stops it and where that is checked. If there is no check, it 
 | **A customer draws a fake "Approve" button** | The approval page shows their message as text.<br><sub>Checked in `test_a_customer_cannot_draw_a_button…`</sub> |
 | **A mail scanner opens the approval link** | Opening shows a form. Only submitting it decides.<br><sub>Checked in `test_nothing_goes_out_until…`</sub> |
 | **Somebody clicks twice, or two people answer** | The database hands an enquiry over once.<br><sub>Checked in the same test</sub> |
-| **Somebody changes the workflow and skips the approval** | The workflow's database user can only call six functions, and each one demands the state before it.<br><sub>Checked in `test_the_workflow_role_cannot_skip_the_approval`</sub> |
+| **Somebody moves a step and leaves the approval out** | The workflow's database user can only call six functions, and each one demands the state before it.<br><sub>Checked in `test_the_workflow_role_cannot_skip_the_approval`</sub> |
 | **The model invents a price** | The rules refuse the draft and the template goes on.<br><sub>Checked in `policy/tests`</sub> |
 | **A container is taken over** | No route to the internet, read-only disk, no privileges, one secret each.<br><sub>Checked in `test_there_is_no_way_out…` and `./stack check`</sub> |
 | **The disk dies** | Nightly copy, checked when made. Restoring it is part of the tests.<br><sub>Checked in `test_a_copy_brings_everything_back…`</sub> |
@@ -23,6 +23,7 @@ Each row says what stops it and where that is checked. If there is no check, it 
 
 ## What this does not cover
 
+- **Whoever can edit the workflows can do what a workflow can**, and that includes sending an email without asking anybody. The database protects from mistakes, not from that person. Keep the office door inside the VPN and give that password to few people.
 - **The approval link is a key.** Whoever has it can decide. It is signed and only works through the office door, so keep that door inside the VPN.
 - **The copies are not encrypted** and hold personal data. They are only readable by the user who makes them. Send them to another machine with something that encrypts, such as restic or age.
 - **Whoever has root on the server has everything**, including `secrets/`.

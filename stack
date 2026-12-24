@@ -46,7 +46,8 @@ cmd_load() { # load credentials and workflows into n8n (safe to repeat)
     'trap "rm -f /tmp/credentials.json" EXIT; cat > /tmp/credentials.json && n8n import:credentials --input=/tmp/credentials.json' >/dev/null
   local file loaded=0
   for file in n8n/workflows/*.json; do
-    compose exec -T n8n sh -c 'cat > /tmp/workflow.json && n8n import:workflow --input=/tmp/workflow.json' < "$file" >/dev/null
+    sed "s|[a-z]*@lumen\.example|$(env_value OWNER_EMAIL)|g" "$file" \
+      | compose exec -T n8n sh -c 'cat > /tmp/workflow.json && n8n import:workflow --input=/tmp/workflow.json' >/dev/null
     ids="$(sed -n 's/^  "id": "\([A-Za-z0-9]*\)",$/\1/p' "$file" | head -1)"
     compose exec -T n8n n8n publish:workflow --id="$ids" >/dev/null
     loaded=$((loaded + 1))
@@ -92,25 +93,34 @@ cmd_restore() { # restore <backups/date> --yes: replace both databases with a co
     || die "this copy needs another n8n_encryption_key, nothing has been touched"
   [ "${2:-}" = "--yes" ] || die "this replaces the current data. Add --yes if you mean it"
   compose stop n8n >/dev/null
+  # Empty the schema first: a newer version may have added tables that this copy knows nothing about.
+  # All of it is one transaction, so either the whole copy goes in or nothing changes.
   for db in n8n office; do
-    compose exec -T postgres pg_restore --clean --if-exists --single-transaction --exit-on-error --dbname "$db" < "$dir/$db.dump"
+    compose exec -T postgres sh -c 'cat > /tmp/copy.dump && pg_restore --file=/tmp/copy.sql /tmp/copy.dump' < "$dir/$db.dump"
+    compose exec -T postgres psql --quiet --single-transaction --set ON_ERROR_STOP=1 --dbname "$db" --output /dev/null \
+      --command 'SET client_min_messages = warning' --command 'DROP SCHEMA public CASCADE' \
+      --command 'CREATE SCHEMA public AUTHORIZATION pg_database_owner' --command 'GRANT USAGE ON SCHEMA public TO PUBLIC' \
+      --file /tmp/copy.sql
+    compose exec -T postgres rm /tmp/copy.dump /tmp/copy.sql
   done
   compose up --detach --wait --wait-timeout 180 >/dev/null
   say "restored $dir"
 }
 
-# shellcheck disable=SC2016 # the checks are text on purpose: report() runs each one
+# shellcheck disable=SC2016,SC2317 # the checks are text on purpose: report() runs each one
 cmd_check() { # is it healthy, closed and backed up?
   local failed=0
   report() { if eval "$2" >/dev/null 2>&1; then say "ok    $1"; else say "FAIL  $1"; failed=1; fi; }
+  # Every service that should be here, and no more excuses: a stopped container is not a healthy one.
+  running() { docker compose ps --status running --format '{{.Service}} {{.Health}}' | awk '$2 == "" || $2 == "healthy" { print $1 }' | sort; }
   local public office
   public="--insecure --silent --max-time 5 --resolve $(env_value PUBLIC_HOST):$(env_value PUBLIC_PORT):$(env_value PUBLIC_BIND) https://$(env_value PUBLIC_HOST):$(env_value PUBLIC_PORT)"
   office="$(env_value OFFICE_HOST)"
-  report "every container is healthy"             '[ -z "$(docker compose ps --format "{{.Health}}" | grep -v "^healthy$" | grep .)" ]'
-  report "n8n has no way out to the internet"     '! docker compose exec -T n8n node -e "fetch(\"https://example.com\",{signal:AbortSignal.timeout(4000)}).then(()=>process.exit(0),()=>process.exit(1))"'
+  report "every container is healthy"             '[ "$(running)" = "$(docker compose config --services | sort)" ]'
+  report "n8n has no way out to the internet"     'docker compose exec -T n8n node -e "fetch(\"https://example.com\",{signal:AbortSignal.timeout(4000)}).then(()=>process.exit(1),()=>process.exit(0))"'
   report "the public door hides the editor"       '[ "$(curl -o /dev/null -w "%{http_code}" '"$public"'/)" = 404 ]'
-  report "the public door does not know the office" '! curl --fail '"${public% *}"' --header "Host: '"$office"'" '"${public##* }"'/healthz'
-  report "nothing runs with extra privileges"     '! docker compose ps -q | xargs docker inspect -f "{{.HostConfig.Privileged}} {{.HostConfig.ReadonlyRootfs}}" | grep -v "^false true$"'
+  report "the public door does not know the office" '[ "$(curl -o /dev/null -w "%{http_code}" '"${public% *}"' --header "Host: '"$office"'" '"${public##* }"'/healthz)" = 404 ]'
+  report "no privileges, and no disk to write on" '[ "$(docker compose ps -q | xargs docker inspect -f "{{.HostConfig.Privileged}} {{.HostConfig.ReadonlyRootfs}}" | sort -u)" = "false true" ]'
   report "the secrets folder is closed"           '[ "$(stat -c %a secrets)" = 700 ]'
   report "there is a copy from the last 26 hours" '[ -n "$(find backups -mindepth 1 -maxdepth 1 -type d -name "20*Z" -mmin -1560)" ]'
   return $failed

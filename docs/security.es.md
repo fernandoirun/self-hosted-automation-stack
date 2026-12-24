@@ -14,7 +14,7 @@ Cada fila dice qué lo para y dónde se comprueba. Si no hay comprobación, lo d
 | **Un cliente dibuja un botón falso de «Aprobar»** | La página de aprobación enseña su mensaje como texto.<br><sub>Se comprueba en `test_a_customer_cannot_draw_a_button…`</sub> |
 | **Un antivirus de correo abre el enlace de aprobación** | Abrirlo enseña un formulario. Solo decide quien lo envía.<br><sub>Se comprueba en `test_nothing_goes_out_until…`</sub> |
 | **Alguien pulsa dos veces, o contestan dos personas** | La base de datos entrega cada consulta una sola vez.<br><sub>Se comprueba en la misma prueba</sub> |
-| **Alguien cambia el flujo y se salta la aprobación** | El usuario del flujo en la base de datos solo puede llamar a seis funciones, y cada una exige el estado anterior.<br><sub>Se comprueba en `test_the_workflow_role_cannot_skip_the_approval`</sub> |
+| **Alguien mueve un paso y deja fuera la aprobación** | El usuario del flujo en la base de datos solo puede llamar a seis funciones, y cada una exige el estado anterior.<br><sub>Se comprueba en `test_the_workflow_role_cannot_skip_the_approval`</sub> |
 | **El modelo se inventa un precio** | Las reglas rechazan el borrador y sigue la plantilla.<br><sub>Se comprueba en `policy/tests`</sub> |
 | **Alguien toma el control de un contenedor** | Sin salida a internet, disco de solo lectura, sin privilegios y un secreto cada uno.<br><sub>Se comprueba en `test_there_is_no_way_out…` y en `./stack check`</sub> |
 | **Se muere el disco** | Copia cada noche, comprobada al hacerla. Restaurarla es parte de las pruebas.<br><sub>Se comprueba en `test_a_copy_brings_everything_back…`</sub> |
@@ -23,6 +23,7 @@ Cada fila dice qué lo para y dónde se comprueba. Si no hay comprobación, lo d
 
 ## Lo que esto no cubre
 
+- **Quien puede editar los flujos puede hacer lo que haga un flujo**, y eso incluye enviar un correo sin preguntar a nadie. La base de datos protege de errores, no de esa persona. Deja la puerta de la oficina dentro de la VPN y da esa contraseña a pocos.
 - **El enlace de aprobación es una llave.** Quien lo tiene puede decidir. Va firmado y solo funciona por la puerta de la oficina, así que deja esa puerta dentro de la VPN.
 - **Las copias no van cifradas** y llevan datos personales. Solo las puede leer el usuario que las hace. Llévalas a otra máquina con algo que cifre, como restic o age.
 - **Quien sea root en el servidor lo tiene todo**, incluida la carpeta `secrets/`.

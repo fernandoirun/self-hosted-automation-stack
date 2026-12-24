@@ -9,9 +9,9 @@ A small company's enquiries, answered from its own server. Somebody writes in, a
 The company, Lumen Electrical, is invented. The rest runs: one command brings it up, and on every change GitHub brings it up from nothing, uses it, attacks it, destroys it and restores it from a copy.
 
 <picture>
+  <source media="(min-width: 601px) and (prefers-color-scheme: dark)" srcset="docs/images/architecture-en-dark.png">
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/architecture-en-dark-mobile.png">
   <source media="(max-width: 600px)" srcset="docs/images/architecture-en-light-mobile.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-en-dark.png">
   <img src="docs/images/architecture-en-light.png" alt="Customers and the office come in through two doors in Caddy. Behind it, on a network with no route to the internet: n8n, the rules service, an optional local model, mail and panels. PostgreSQL sits on its own network and keeps the order of the steps.">
 </picture>
 
@@ -65,9 +65,9 @@ The workflow is in [`n8n/workflows/`](n8n/workflows). Import it in any n8n and y
 
 ## Five decisions, and why
 
-### 1. The workflow cannot skip the approval, not even by mistake
+### 1. The order lives in the database, not in the drawing
 
-Drawing the steps in the right order is not a guarantee: anybody can move an arrow. So the order lives in the database. n8n's user cannot touch the table. It can only call six functions, and each one demands the state before it:
+Drawing the steps in the right order is not a guarantee: anybody can move an arrow and not notice. So n8n's user cannot touch the table. It can only call six functions, and each one demands the state before it:
 
 ```sql
 UPDATE enquiries e SET status = 'sending' WHERE e.id = p_id AND e.status = 'approved'
@@ -83,6 +83,8 @@ ERROR:  enquiry 6f1c… is not approved
 office=> UPDATE enquiries SET status = 'approved';
 ERROR:  permission denied for table enquiries
 ```
+
+This stops mistakes, double clicks and repeated runs. It does not stop somebody who has the password to the editor, who could draw a workflow that approves by itself: that is why the editor is behind the office's door.
 
 [`postgres/init/20-office.sql`](postgres/init/20-office.sql)
 

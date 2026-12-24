@@ -6,6 +6,7 @@ message_max = 4000
 paragraph_min = 40
 draft_max = 1200
 requests_per_minute = 60
+requests_per_minute_per_address = 10   # so that one visitor cannot use up everybody's turn
 
 [business]
 name = "Lumen Electrical"          # invented company

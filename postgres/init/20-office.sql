@@ -27,8 +27,8 @@ CREATE TABLE backups (
 );
 
 -- The workflow never touches the table. It can only call the verbs below, and each one accepts an
--- enquiry in one state and leaves it in the next. Whatever anybody draws in n8n, an enquiry cannot
--- be sent without an approval, and it cannot be sent twice.
+-- enquiry in one state and leaves it in the next. If a step is missing or runs twice in n8n, the next
+-- one fails here instead of sending.
 --
 --   waiting ──► approved ──► sending ──► sent
 --      ├──────► rejected

@@ -1,7 +1,8 @@
 [Unit]
 Description=Automation stack (n8n, Postgres, policy, Caddy)
 Requires=docker.service
-After=docker.service network-online.target
+# The VPN goes first: the office door listens on its address.
+After=docker.service network-online.target tailscaled.service
 Wants=network-online.target
 
 [Service]

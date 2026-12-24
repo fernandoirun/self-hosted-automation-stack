@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import os
+import threading
 import time
 from collections import deque
 from pathlib import Path
@@ -14,16 +15,6 @@ from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, g
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import rules
-
-
-class EnquiryIn(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    name: str = Field(default="", max_length=500)
-    email: str = Field(default="", max_length=500)
-    message: str = Field(default="", max_length=20_000)
-    language: str = Field(default="en", max_length=5)
-    website: str = Field(default="", max_length=500)
 
 
 class ModelDraftIn(BaseModel):
@@ -59,19 +50,22 @@ def create_app(token: str) -> FastAPI:
     enquiries = Counter("policy_enquiries_total", "Enquiries read", ["result", "category"], registry=registry)
     drafts = Counter("policy_drafts_total", "Drafts checked", ["author", "result"], registry=registry)
     refusals = Counter("policy_refusals_total", "Why a draft was refused", ["author", "reason"], registry=registry)
-    recent: deque[float] = deque()
+    recent: deque[tuple[float, str]] = deque()
+    turn = threading.Lock()
 
     def authorised(authorization: Annotated[str, Header()] = "") -> None:
         if not hmac.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
             raise HTTPException(status_code=401, detail="missing or wrong token")
 
-    def within_limit() -> None:
-        now = time.monotonic()
-        while recent and now - recent[0] > 60:
-            recent.popleft()
-        if len(recent) >= config["limits"]["requests_per_minute"]:
-            raise HTTPException(status_code=429, detail="too many enquiries, try again in a minute")
-        recent.append(now)
+    def take_a_turn(address: str) -> None:
+        limits, now = config["limits"], time.monotonic()
+        with turn:
+            while recent and now - recent[0][0] > 60:
+                recent.popleft()
+            from_here = sum(1 for _, who in recent if who == address)
+            if from_here >= limits["requests_per_minute_per_address"] or len(recent) >= limits["requests_per_minute"]:
+                raise HTTPException(status_code=429, detail="too many enquiries, try again in a minute")
+            recent.append((now, address))
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
@@ -81,9 +75,10 @@ def create_app(token: str) -> FastAPI:
     def metrics() -> Response:
         return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
 
-    @app.post("/v1/enquiries", dependencies=[Depends(authorised), Depends(within_limit)])
-    def enquiry(data: EnquiryIn) -> dict[str, Any]:
-        result = rules.read_enquiry(data.model_dump(), config)
+    @app.post("/v1/enquiries", dependencies=[Depends(authorised)])
+    def enquiry(data: dict[str, Any]) -> dict[str, Any]:
+        take_a_turn(str(data.get("client", "")))
+        result = rules.read_enquiry(data, config)
         enquiries.labels("accepted" if result.accepted else f"rejected_{result.reason}", result.category).inc()
         return {
             "accepted": result.accepted,
