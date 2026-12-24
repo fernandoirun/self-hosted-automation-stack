@@ -194,10 +194,14 @@ def test_the_public_door_serves_one_thing(method, path):
 
 
 def test_the_office_cannot_be_reached_through_the_public_door():
-    office_through_public = f"https://{ENV['OFFICE_HOST']}:{ENV['PUBLIC_PORT']}/healthz"
-    with pytest.raises(urllib.error.URLError):
-        http("GET", office_through_public)
-    assert http("GET", f"{PUBLIC}/healthz", Host=ENV["OFFICE_HOST"])[0] in {404, 421}
+    assert http("GET", f"https://{ENV['OFFICE_HOST']}:{ENV['PUBLIC_PORT']}/healthz") == (404, "")
+    assert http("GET", f"{PUBLIC}/healthz", Host=ENV["OFFICE_HOST"]) == (404, "")
+    assert http("GET", f"{OFFICE}/healthz")[0] == 200  # and it is there, through its own
+
+
+def test_the_owner_already_exists():
+    settings = json.loads(http("GET", f"{OFFICE}/rest/settings")[1])["data"]
+    assert settings["userManagement"]["showSetupOnFirstLoad"] is False
 
 
 def test_what_is_not_an_enquiry_is_refused_at_the_door():

@@ -380,7 +380,8 @@
             "axisGridShow": false,
             "axisLabel": ""
           },
-          "decimals": 0
+          "decimals": 0,
+          "noValue": "No draft refused, or the model is off"
         },
         "overrides": []
       },
@@ -443,7 +444,8 @@
           "custom": {
             "lineWidth": 2,
             "fillOpacity": 0,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           }
         },
         "overrides": [

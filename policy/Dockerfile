@@ -4,7 +4,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_
 
 WORKDIR /app
 COPY requirements.txt ./
-RUN pip install --require-hashes --no-deps -r requirements.txt
+# pip goes away once it has done its job: the service does not need it, and neither does an attacker.
+RUN pip install --require-hashes --no-deps -r requirements.txt && pip uninstall --yes pip
 COPY src/policy_service ./policy_service
 
 USER 10001:10001

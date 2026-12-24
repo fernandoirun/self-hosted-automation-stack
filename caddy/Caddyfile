@@ -36,6 +36,12 @@
 	}
 }
 
+# Asking the public door for the office by name gets the same answer as anything else.
+{$OFFICE_HOST}:8443 {
+	tls {$TLS_MODE}
+	respond 404
+}
+
 # The office door: the editor, the approvals, the mail and the panels.
 {$OFFICE_HOST}:9443 {
 	tls {$TLS_MODE}

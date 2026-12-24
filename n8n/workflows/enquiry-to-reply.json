@@ -15,14 +15,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -60,
-        60
+        0,
+        0
       ],
       "parameters": {
         "content": "## 1 · From outside\nA stranger wrote this. The rules service reads it first; only then is it stored.",
-        "width": 900,
-        "height": 560,
-        "color": 4
+        "width": 930,
+        "height": 600,
+        "color": 6
       }
     },
     {
@@ -31,8 +31,8 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        0,
-        300
+        60,
+        260
       ],
       "parameters": {
         "httpMethod": "POST",
@@ -48,8 +48,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        220,
-        300
+        280,
+        260
       ],
       "parameters": {
         "method": "POST",
@@ -77,8 +77,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        440,
-        260
+        500,
+        220
       ],
       "parameters": {
         "conditions": {
@@ -111,8 +111,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        660,
-        180
+        740,
+        160
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -134,8 +134,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        660,
-        360
+        740,
+        340
       ],
       "parameters": {
         "respondWith": "json",
@@ -151,8 +151,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        440,
-        460
+        500,
+        420
       ],
       "parameters": {
         "respondWith": "json",
@@ -168,13 +168,13 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        840,
-        60
+        960,
+        0
       ],
       "parameters": {
         "content": "## 2 · The model proposes\nIt gets the message and nothing else: no name, no address. No model, or a bad draft? The template goes on.",
-        "width": 900,
-        "height": 560,
+        "width": 930,
+        "height": 600,
         "color": 5
       }
     },
@@ -184,8 +184,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        900,
-        180
+        1020,
+        160
       ],
       "parameters": {
         "respondWith": "json",
@@ -201,8 +201,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1120,
-        180
+        1240,
+        160
       ],
       "parameters": {
         "method": "POST",
@@ -222,8 +222,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1340,
-        180
+        1460,
+        160
       ],
       "parameters": {
         "method": "POST",
@@ -250,8 +250,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1560,
-        180
+        1680,
+        160
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -273,14 +273,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1740,
-        60
+        0,
+        640
       ],
       "parameters": {
         "content": "## 3 · A person decides\nOpening the link shows a form and does nothing else. Only pressing the button decides. After 48 hours it closes by itself.",
-        "width": 900,
-        "height": 560,
-        "color": 3
+        "width": 930,
+        "height": 640,
+        "color": 2
       }
     },
     {
@@ -289,15 +289,15 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1800,
-        180
+        60,
+        860
       ],
       "parameters": {
         "fromEmail": "enquiries@lumen.example",
         "toEmail": "office@lumen.example",
         "subject": "=[{{ $('Ask the rules').item.json.category }}] A reply is waiting for you",
         "emailFormat": "text",
-        "text": "=A new {{ $('Ask the rules').item.json.category }} enquiry is waiting for you.\n{{ $('Ask the rules').item.json.flags.length ? '\\nCAREFUL: ' + $('Ask the rules').item.json.flags.join(', ').replaceAll('_', ' ') + '\\n' : '' }}\nRead it, change the reply if you want, and decide:\n{{ $execution.resumeFormUrl }}\n\n--- What they wrote ---\n{{ $('Ask the rules').item.json.name }} <{{ $('Ask the rules').item.json.email }}>\n\n{{ $('Ask the rules').item.json.message }}\n\n--- The reply we would send (written by the {{ $json.draft_source }}) ---\n{{ $json.body }}\n",
+        "text": "=A new enquiry is waiting for you ({{ $('Ask the rules').item.json.category }}).\n{{ $('Ask the rules').item.json.flags.length ? '\\nCAREFUL: ' + $('Ask the rules').item.json.flags.join(', ').replaceAll('_', ' ') + '\\n' : '' }}\nRead it, change the reply if you want, and decide:\n{{ $execution.resumeFormUrl }}\n\n--- What they wrote ---\n{{ $('Ask the rules').item.json.name }} <{{ $('Ask the rules').item.json.email }}>\n\n{{ $('Ask the rules').item.json.message }}\n\n--- The reply we would send (written by the {{ $json.draft_source }}) ---\n{{ $json.body }}\n",
         "options": {
           "appendAttribution": false
         }
@@ -316,13 +316,13 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        2020,
-        180
+        280,
+        860
       ],
       "parameters": {
         "resume": "form",
         "formTitle": "Send this reply?",
-        "formDescription": "={{ $('Ask the rules').item.json.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;') }} wrote:\n\n{{ $('Ask the rules').item.json.message.replaceAll('&', '&amp;').replaceAll('<', '&lt;') }}",
+        "formDescription": "={{ $('Ask the rules').item.json.flags.length ? '⚠ Read with care: ' + $('Ask the rules').item.json.flags.join(', ').replaceAll('_', ' ') + '\\n\\n' : '' }}{{ $('Ask the rules').item.json.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;') }} wrote:\n\n{{ $('Ask the rules').item.json.message.replaceAll('&', '&amp;').replaceAll('<', '&lt;') }}",
         "formFields": {
           "values": [
             {
@@ -353,6 +353,8 @@
         "resumeUnit": "hours",
         "options": {
           "appendAttribution": false,
+          "buttonLabel": "Decide",
+          "customCss": ":root { --color-submit-btn-bg: #a85800; --color-focus-border: #a85800; --color-required: #a85800; --font-size-paragraph: 15px; }\n.form-header p { text-align: left; }\n.form-input { color: #16202b; }\ntextarea.form-input { min-height: 230px; line-height: 1.45; }",
           "respondWithOptions": {
             "values": {
               "respondWith": "text",
@@ -369,8 +371,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        2240,
-        160
+        500,
+        840
       ],
       "parameters": {
         "rules": {
@@ -437,8 +439,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2460,
-        60
+        740,
+        800
       ],
       "parameters": {
         "method": "POST",
@@ -465,8 +467,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        2460,
-        240
+        740,
+        960
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -488,8 +490,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        2460,
-        420
+        740,
+        1120
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -511,14 +513,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2640,
-        60
+        960,
+        640
       ],
       "parameters": {
         "content": "## 4 · It goes out, once\nThe database only hands over an enquiry that somebody approved, and only one time. The address comes from there, not from the model or the form.",
-        "width": 1120,
-        "height": 560,
-        "color": 6
+        "width": 930,
+        "height": 640,
+        "color": 7
       }
     },
     {
@@ -527,8 +529,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2700,
-        60
+        1020,
+        800
       ],
       "parameters": {
         "conditions": {
@@ -561,8 +563,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        2920,
-        60
+        1210,
+        800
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -584,8 +586,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        3140,
-        60
+        1380,
+        800
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -607,8 +609,8 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        3360,
-        60
+        1550,
+        800
       ],
       "parameters": {
         "fromEmail": "office@lumen.example",
@@ -634,8 +636,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        3580,
-        60
+        1720,
+        800
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -657,8 +659,8 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        2920,
-        260
+        1210,
+        1000
       ],
       "parameters": {
         "fromEmail": "enquiries@lumen.example",

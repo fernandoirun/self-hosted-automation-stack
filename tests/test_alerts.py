@@ -5,26 +5,42 @@ from __future__ import annotations
 import base64
 import json
 
-from test_stack import OFFICE, OFFICE_MAIL, ROOT, decide, http, inside, mail_to, new_enquiry, run, status_of, wait_for
+from test_stack import (
+    OFFICE,
+    OFFICE_MAIL,
+    ROOT,
+    decide,
+    http,
+    mail_to,
+    new_enquiry,
+    run,
+    status_of,
+    wait_for,
+    write_in,
+)
+
+
+def start(service: str) -> None:
+    run("docker", "compose", "up", "--detach", "--no-deps", "--wait", service)
 
 
 def test_a_service_that_stops_ends_up_in_the_inbox():
     run("docker", "compose", "stop", "policy")
+    assert write_in(email="ana@example.com") == (503, {"accepted": False, "reason": "try again in a minute"})
     alert = wait_for(lambda: mail_to(OFFICE_MAIL, containing="policy does not answer"), seconds=180)[0]
     assert "docs/runbook.md#a-service-does-not-answer" in alert["Text"] + alert["HTML"]
-    run("docker", "compose", "start", "policy")
+    start("policy")
 
 
 def test_a_run_that_fails_also_ends_up_in_the_inbox():
     # The person answers while the rules service is down: nothing is sent, and the office is told.
-    wait_for(lambda: inside("policy", "true", check=False).returncode == 0)
     address, _, link = new_enquiry()
     run("docker", "compose", "stop", "policy")
     decide(link, "Send it")
     wait_for(lambda: mail_to(OFFICE_MAIL, containing='A run stopped at "Check the final text"'), seconds=60)
     assert mail_to(address) == []
     assert status_of(address) == "waiting"
-    run("docker", "compose", "start", "policy")
+    start("policy")
 
 
 def test_the_panel_can_ask_its_questions():
