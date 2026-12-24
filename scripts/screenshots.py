@@ -87,13 +87,6 @@ def main() -> None:
         page.locator("textarea").evaluate("box => box.style.height = '270px'")  # what dragging its corner does
         page.locator("form.card").screenshot(path=OUT / "approval-form.png")
 
-        page.set_viewport_size({"width": 1200, "height": 760})
-        notice = wait_for(lambda: mail_to("office@lumen.example", containing="tom@example.com"))[0]
-        page.goto(f"{OFFICE}/mail/view/{notice['ID']}")
-        page.wait_for_load_state("networkidle")
-        time.sleep(2)
-        page.screenshot(path=OUT / "notice.png", clip=around(page, "#nav-plain-text", margin=14))
-
         page.set_viewport_size({"width": 2060, "height": 1500})
         page.goto(f"{OFFICE}/signin")
         page.locator("input[name=emailOrLdapLoginId]").fill(ENV["OWNER_EMAIL"])

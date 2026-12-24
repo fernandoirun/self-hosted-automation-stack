@@ -105,6 +105,8 @@ git pull
 ./stack check
 ```
 
+Un salto de versión grande (de Postgres 17 a 18, por ejemplo) no lo propone: se lee y se prueba a mano. Postgres no puede abrir los datos de la anterior, así que con `./stack up` solo se quedaría parado.
+
 Si algo sale mal, vuelve a la versión anterior y restaura la copia que acabas de hacer. Sin `./stack up` en medio: la versión antigua no entiende los datos de la nueva, y restaurar ya la levanta.
 
 ```bash

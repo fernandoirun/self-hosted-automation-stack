@@ -4,6 +4,8 @@ updates:
     directory: /
     schedule: { interval: monthly }
     groups: { images: { patterns: ["*"] } }
+    # A new major is read and tried by hand. Postgres, for one, cannot open the data of the previous one.
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: docker
     directory: /policy
     schedule: { interval: monthly }
