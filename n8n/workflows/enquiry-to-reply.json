@@ -1,0 +1,908 @@
+{
+  "id": "enquirytoreply01",
+  "name": "Enquiry to reply",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "somethingfailed1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "nodes": [
+    {
+      "id": "f08690f4-5ae7-5297-9999-003dd45f4c64",
+      "name": "Note outside",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        60
+      ],
+      "parameters": {
+        "content": "## 1 · From outside\nA stranger wrote this. The rules service reads it first; only then is it stored.",
+        "width": 900,
+        "height": 560,
+        "color": 4
+      }
+    },
+    {
+      "id": "640444f8-425c-5036-a89c-02b5e3b5777a",
+      "name": "Enquiry arrives",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "enquiry",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "6f0f6c0e-9d0b-4a55-8a7e-0c1f2c7d1a10"
+    },
+    {
+      "id": "6baf3db0-82e9-5b25-949b-0b1d2525ff5c",
+      "name": "Ask the rules",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://policy:8000/v1/enquiries",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "policytoken00001",
+          "name": "Policy token"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "ef68934c-84e6-51ef-b3b5-2abf95d41c9a",
+      "name": "Accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        260
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "bb65203f-2c64-549e-916a-63f315d1585c",
+              "leftValue": "={{ $json.accepted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c06e4dcc-675a-5d1a-aa52-a271e6ccde93",
+      "name": "Store it",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        660,
+        180
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT add_enquiry($1::jsonb) AS id",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json)] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "officedatabase01",
+          "name": "Office database"
+        }
+      }
+    },
+    {
+      "id": "1f5f56d1-d1dc-549e-b0a2-da4c93de8c61",
+      "name": "Say no",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        360
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"accepted\": false, \"reason\": $json.reason } }}",
+        "options": {
+          "responseCode": 422
+        }
+      }
+    },
+    {
+      "id": "b7a0a2c5-294d-506c-9959-61a24e920d68",
+      "name": "Say later",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        460
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"accepted\": false, \"reason\": \"try again in a minute\" } }}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    },
+    {
+      "id": "6a23a59a-08e6-5435-9a9d-5c57242ac744",
+      "name": "Note model",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        840,
+        60
+      ],
+      "parameters": {
+        "content": "## 2 · The model proposes\nIt gets the message and nothing else: no name, no address. No model, or a bad draft? The template goes on.",
+        "width": 900,
+        "height": 560,
+        "color": 5
+      }
+    },
+    {
+      "id": "db0f8361-7b63-58ce-ac52-19e3f3a24d85",
+      "name": "Say thank you",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        180
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"accepted\": true } }}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "670537e4-4395-53a8-9fe0-bf2f63710bf3",
+      "name": "Ask the model",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://model:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Ask the rules').item.json.model_request }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "7b9dd066-a202-5a00-bb65-cf1dfb668a0b",
+      "name": "Check what it wrote",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://policy:8000/v1/drafts/from-model",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { name: $('Ask the rules').item.json.name, email: $('Ask the rules').item.json.email, language: $('Ask the rules').item.json.language, output: $json.response ?? '' } }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "policytoken00001",
+          "name": "Policy token"
+        }
+      }
+    },
+    {
+      "id": "c89f94f1-f364-59a1-9afd-2eea8e2183dd",
+      "name": "Keep the better draft",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1560,
+        180
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM note_model_draft($1::uuid, $2::jsonb)",
+        "options": {
+          "queryReplacement": "={{ [$('Store it').item.json.id, JSON.stringify($json)] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "officedatabase01",
+          "name": "Office database"
+        }
+      }
+    },
+    {
+      "id": "8dcd05e1-0434-5c43-a69c-97d809c1d7f1",
+      "name": "Note person",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1740,
+        60
+      ],
+      "parameters": {
+        "content": "## 3 · A person decides\nOpening the link shows a form and does nothing else. Only pressing the button decides. After 48 hours it closes by itself.",
+        "width": 900,
+        "height": 560,
+        "color": 3
+      }
+    },
+    {
+      "id": "dfa20e45-4a1a-52a3-81db-866d02abe469",
+      "name": "Tell the office",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1800,
+        180
+      ],
+      "parameters": {
+        "fromEmail": "enquiries@lumen.example",
+        "toEmail": "office@lumen.example",
+        "subject": "=[{{ $('Ask the rules').item.json.category }}] A reply is waiting for you",
+        "emailFormat": "text",
+        "text": "=A new {{ $('Ask the rules').item.json.category }} enquiry is waiting for you.\n{{ $('Ask the rules').item.json.flags.length ? '\\nCAREFUL: ' + $('Ask the rules').item.json.flags.join(', ').replaceAll('_', ' ') + '\\n' : '' }}\nRead it, change the reply if you want, and decide:\n{{ $execution.resumeFormUrl }}\n\n--- What they wrote ---\n{{ $('Ask the rules').item.json.name }} <{{ $('Ask the rules').item.json.email }}>\n\n{{ $('Ask the rules').item.json.message }}\n\n--- The reply we would send (written by the {{ $json.draft_source }}) ---\n{{ $json.body }}\n",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "officemail000001",
+          "name": "Office mail"
+        }
+      },
+      "webhookId": "1d3b7e52-5a7f-4a0f-9a5e-3f0f7f1c2b01"
+    },
+    {
+      "id": "156fc4aa-37a9-59b9-a8ba-767895c7f857",
+      "name": "Wait for a person",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2020,
+        180
+      ],
+      "parameters": {
+        "resume": "form",
+        "formTitle": "Send this reply?",
+        "formDescription": "={{ $('Ask the rules').item.json.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;') }} wrote:\n\n{{ $('Ask the rules').item.json.message.replaceAll('&', '&amp;').replaceAll('<', '&lt;') }}",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Reply",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Keep the better draft').item.json.body }}",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "radio",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Send it"
+                  },
+                  {
+                    "option": "Do not send it"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "limitWaitTime": true,
+        "resumeAmount": 48,
+        "resumeUnit": "hours",
+        "options": {
+          "appendAttribution": false,
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Done. You can close this page."
+            }
+          }
+        }
+      },
+      "webhookId": "8a7f0d1e-2c3b-4d5e-8f60-718293a4b5c6"
+    },
+    {
+      "id": "ef6ea54f-d508-51c7-9596-2d63e3d1a54f",
+      "name": "What did they say?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2240,
+        160
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "37497852-38f4-5856-87dc-b67d3b879124",
+                    "leftValue": "={{ $json.Decision }}",
+                    "rightValue": "Send it",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "send"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "671233ad-7a99-58b0-a855-2c2015fed13c",
+                    "leftValue": "={{ $json.Decision }}",
+                    "rightValue": "Do not send it",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "do not send"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "nobody answered"
+        }
+      }
+    },
+    {
+      "id": "025f4a84-1ed5-5187-9d7c-1979bf60457f",
+      "name": "Check the final text",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2460,
+        60
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://policy:8000/v1/drafts/check",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { author: 'person', enquiry_email: $('Ask the rules').item.json.email, to: $('Ask the rules').item.json.email, subject: $('Keep the better draft').item.json.subject, body: $json.Reply.trim() } }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "policytoken00001",
+          "name": "Policy token"
+        }
+      }
+    },
+    {
+      "id": "2fade508-8b70-53c4-92c1-6584def8fa87",
+      "name": "Close as rejected",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2460,
+        240
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT close_enquiry($1::uuid, 'rejected')",
+        "options": {
+          "queryReplacement": "={{ [$('Store it').item.json.id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "officedatabase01",
+          "name": "Office database"
+        }
+      }
+    },
+    {
+      "id": "ec4c0512-1898-58ee-90c3-27234da50f41",
+      "name": "Close as expired",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2460,
+        420
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT close_enquiry($1::uuid, 'expired')",
+        "options": {
+          "queryReplacement": "={{ [$('Store it').item.json.id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "officedatabase01",
+          "name": "Office database"
+        }
+      }
+    },
+    {
+      "id": "acfe7bd9-8a6c-5e23-a4ec-5de55c4ee0a7",
+      "name": "Note out",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        60
+      ],
+      "parameters": {
+        "content": "## 4 · It goes out, once\nThe database only hands over an enquiry that somebody approved, and only one time. The address comes from there, not from the model or the form.",
+        "width": 1120,
+        "height": 560,
+        "color": 6
+      }
+    },
+    {
+      "id": "638f81f2-d658-5ac5-80ae-23b4b070050f",
+      "name": "Can it go?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2700,
+        60
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "187a9979-bc23-54d8-b2a0-f97fb50ed1a6",
+              "leftValue": "={{ $json.allowed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9b05bd2f-30ac-52f6-ad61-a693fa984166",
+      "name": "Write down the approval",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2920,
+        60
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT approve_enquiry($1::uuid, $2)",
+        "options": {
+          "queryReplacement": "={{ [$('Store it').item.json.id, $('Wait for a person').item.json.Reply.trim()] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "officedatabase01",
+          "name": "Office database"
+        }
+      }
+    },
+    {
+      "id": "769f9d01-a34a-5dd7-9f54-54fbcd7334cf",
+      "name": "Take it from the queue",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3140,
+        60
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM take_enquiry($1::uuid)",
+        "options": {
+          "queryReplacement": "={{ [$('Store it').item.json.id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "officedatabase01",
+          "name": "Office database"
+        }
+      }
+    },
+    {
+      "id": "c14263ca-6c72-5576-9d44-f03e15dfd112",
+      "name": "Send the reply",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3360,
+        60
+      ],
+      "parameters": {
+        "fromEmail": "office@lumen.example",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "officemail000001",
+          "name": "Office mail"
+        }
+      },
+      "webhookId": "2e4c8f63-6b80-4b10-8b6f-4010802d3c12"
+    },
+    {
+      "id": "c4aab81a-b234-5cf1-bff5-4b330f2f16d5",
+      "name": "Mark it as sent",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3580,
+        60
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT mark_sent($1::uuid)",
+        "options": {
+          "queryReplacement": "={{ [$('Store it').item.json.id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "officedatabase01",
+          "name": "Office database"
+        }
+      }
+    },
+    {
+      "id": "f0058760-06d9-5720-9f8f-ce6e213a674f",
+      "name": "Say why not",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2920,
+        260
+      ],
+      "parameters": {
+        "fromEmail": "enquiries@lumen.example",
+        "toEmail": "office@lumen.example",
+        "subject": "Your reply was not sent",
+        "emailFormat": "text",
+        "text": "=The reply to {{ $('Ask the rules').item.json.name }} could not go out as you left it: {{ $json.reasons.join(', ').replaceAll('_', ' ') }}.\n\nNothing has been sent. Try again here:\n{{ $execution.resumeFormUrl }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "officemail000001",
+          "name": "Office mail"
+        }
+      },
+      "webhookId": "3f5d9a74-7c91-4c21-9c70-5121913e4d23"
+    }
+  ],
+  "connections": {
+    "Enquiry arrives": {
+      "main": [
+        [
+          {
+            "node": "Ask the rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the rules": {
+      "main": [
+        [
+          {
+            "node": "Accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Say later",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accepted?": {
+      "main": [
+        [
+          {
+            "node": "Store it",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Say no",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store it": {
+      "main": [
+        [
+          {
+            "node": "Say thank you",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Say thank you": {
+      "main": [
+        [
+          {
+            "node": "Ask the model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the model": {
+      "main": [
+        [
+          {
+            "node": "Check what it wrote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check what it wrote": {
+      "main": [
+        [
+          {
+            "node": "Keep the better draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep the better draft": {
+      "main": [
+        [
+          {
+            "node": "Tell the office",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell the office": {
+      "main": [
+        [
+          {
+            "node": "Wait for a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for a person": {
+      "main": [
+        [
+          {
+            "node": "What did they say?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What did they say?": {
+      "main": [
+        [
+          {
+            "node": "Check the final text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Close as rejected",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Close as expired",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the final text": {
+      "main": [
+        [
+          {
+            "node": "Can it go?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can it go?": {
+      "main": [
+        [
+          {
+            "node": "Write down the approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Say why not",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Say why not": {
+      "main": [
+        [
+          {
+            "node": "Wait for a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write down the approval": {
+      "main": [
+        [
+          {
+            "node": "Take it from the queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Take it from the queue": {
+      "main": [
+        [
+          {
+            "node": "Send the reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send the reply": {
+      "main": [
+        [
+          {
+            "node": "Mark it as sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "tags": []
+}

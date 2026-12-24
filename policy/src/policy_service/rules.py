@@ -1,13 +1,15 @@
 """Pure functions: text in, decision out. No network, no clock, no database.
 
-Two questions are answered here:
+Three questions are answered here:
 
 * ``read_enquiry``: is this a message we accept, what is it about, and what do we answer by default?
+* ``draft_from_model``: what did the model write, and can we use it?
 * ``check_draft``: may this exact text go out to this exact address?
 """
 
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 import unicodedata
@@ -79,11 +81,51 @@ def classify(message: str, rules: dict[str, Any]) -> str:
     return "other"
 
 
-def default_reply(name: str, category: str, language: str, rules: dict[str, Any]) -> tuple[str, str]:
+def reply(name: str, paragraph: str, language: str, rules: dict[str, Any]) -> tuple[str, str]:
+    """Put our greeting and our closing around one paragraph, whoever wrote it."""
     texts = rules["replies"][language]
-    greeting = texts["greeting"].replace("{name}", name) if name else texts["greeting_without_name"]
-    body = "\n\n".join([greeting, texts[category], texts["closing"]])
-    return texts["subject"], body
+    # The name comes from outside and ends up in our text: it gets the same treatment as a model's words.
+    usable = name and not _forbidden_content(name, rules) and not INJECTION.search(name)
+    greeting = texts["greeting"].replace("{name}", name) if usable else texts["greeting_without_name"]
+    return texts["subject"], "\n\n".join([greeting, paragraph, texts["closing"]])
+
+
+def model_request(message: str, language: str, rules: dict[str, Any]) -> dict[str, Any]:
+    """The exact request for the model. It carries the message and nothing else about the customer."""
+    model = rules["model"]
+    instructions = model["instructions"].strip()
+    instructions = instructions.replace("{business}", rules["business"]["name"])
+    instructions = instructions.replace("{language_name}", rules["replies"][language]["language_name"])
+    return {
+        "model": model["name"],
+        "stream": False,
+        "system": instructions,
+        "prompt": f"Customer message:\n<<<\n{message.replace('<<<', '').replace('>>>', '')}\n>>>",
+        "format": {
+            "type": "object",
+            "properties": {"paragraph": {"type": "string"}},
+            "required": ["paragraph"],
+        },
+        "options": {"temperature": model["temperature"], "num_predict": model["max_tokens"], "seed": 7},
+    }
+
+
+def draft_from_model(
+    *, output: str, name: str, email: str, language: str, rules: dict[str, Any]
+) -> tuple[str, str, list[str]]:
+    """Read the model's answer as text from a stranger. Returns subject, body and why it cannot be used."""
+    try:
+        paragraph = json.loads(output)["paragraph"]
+    except (ValueError, KeyError, TypeError):
+        return "", "", ["unreadable"]
+    if not isinstance(paragraph, str) or len(clean(paragraph)) < rules["limits"]["paragraph_min"]:
+        return "", "", ["unreadable"]
+    subject, body = reply(name, clean(paragraph), language, rules)
+    return (
+        subject,
+        body,
+        check_draft(author="model", enquiry_email=email, to=email, subject=subject, body=body, rules=rules),
+    )
 
 
 def read_enquiry(payload: dict[str, Any], rules: dict[str, Any]) -> Enquiry:
@@ -106,11 +148,9 @@ def read_enquiry(payload: dict[str, Any], rules: dict[str, Any]) -> Enquiry:
         flags.append("possible_injection")
     if URL.search(message):
         flags.append("contains_link")
-    # The name ends up inside our own reply, so it gets the same treatment as text we would write.
-    safe_name = "" if _forbidden_content(name, rules) or "possible_injection" in flags else name
 
     category = classify(message, rules)
-    subject, body = default_reply(safe_name, category, language, rules)
+    subject, body = reply(name, rules["replies"][language][category], language, rules)
     return Enquiry(
         accepted=True,
         name=name,
@@ -167,7 +207,5 @@ def check_draft(
     if not body.strip() or len(body) > rules["limits"]["draft_max"]:
         reasons.append("length")
     if author == "model":
-        if len(body.strip()) < rules["limits"]["draft_min"] and "length" not in reasons:
-            reasons.append("length")
         reasons += _forbidden_content(f"{subject}\n{body}", rules)
     return reasons

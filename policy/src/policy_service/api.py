@@ -7,7 +7,7 @@ import os
 import time
 from collections import deque
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, generate_latest
@@ -24,6 +24,15 @@ class EnquiryIn(BaseModel):
     message: str = Field(default="", max_length=20_000)
     language: str = Field(default="en", max_length=5)
     website: str = Field(default="", max_length=500)
+
+
+class ModelDraftIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=80)
+    email: str = Field(max_length=254)
+    language: Literal["en", "es"]
+    output: str = Field(max_length=20_000)
 
 
 class DraftIn(BaseModel):
@@ -86,14 +95,24 @@ def create_app(token: str) -> FastAPI:
             "category": result.category,
             "flags": result.flags,
             "default_reply": {"subject": result.subject, "body": result.body},
+            "model_request": rules.model_request(result.message, result.language, config) if result.accepted else None,
         }
+
+    def count(author: str, reasons: list[str]) -> None:
+        drafts.labels(author, "refused" if reasons else "allowed").inc()
+        for reason in reasons:
+            refusals.labels(author, reason).inc()
+
+    @app.post("/v1/drafts/from-model", dependencies=[Depends(authorised)])
+    def from_model(data: ModelDraftIn) -> dict[str, Any]:
+        subject, body, reasons = rules.draft_from_model(**data.model_dump(), rules=config)
+        count("model", reasons)
+        return {"allowed": not reasons, "reasons": reasons, "subject": subject, "body": body}
 
     @app.post("/v1/drafts/check", dependencies=[Depends(authorised)])
     def draft(data: DraftIn) -> dict[str, Any]:
         reasons = rules.check_draft(**data.model_dump(), rules=config)
-        drafts.labels(data.author, "refused" if reasons else "allowed").inc()
-        for reason in reasons:
-            refusals.labels(data.author, reason).inc()
+        count(data.author, reasons)
         return {"allowed": not reasons, "reasons": reasons}
 
     return app

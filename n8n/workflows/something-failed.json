@@ -1,0 +1,63 @@
+{
+  "id": "somethingfailed1",
+  "name": "Something failed",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "4560657c-3eb5-58e6-9b78-4740480ceab5",
+      "name": "Something failed",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "19b99d15-6811-5721-ac29-801386c8cb61",
+      "name": "Tell the office it failed",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "alerts@lumen.example",
+        "toEmail": "office@lumen.example",
+        "subject": "=[failed] {{ $json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "=A run stopped at \"{{ $json.execution.lastNodeExecuted }}\".\n\n{{ $json.execution.error.message }}\n\n{{ $json.execution.url }}\n\nWhat to do: docs/runbook.md, \"A run failed\".",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "officemail000001",
+          "name": "Office mail"
+        }
+      },
+      "webhookId": "4a6eab85-8da2-4d32-8d81-6232a24f5e34"
+    }
+  ],
+  "connections": {
+    "Something failed": {
+      "main": [
+        [
+          {
+            "node": "Tell the office it failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "tags": []
+}
