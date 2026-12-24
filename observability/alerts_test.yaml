@@ -19,6 +19,22 @@ tests:
               summary: policy does not answer
               runbook: docs/runbook.md#a-service-does-not-answer
 
+  # n8n answers, but it has lost its database.
+  - interval: 15s
+    input_series:
+      - { series: 'up{job="n8n"}', values: "1x24" }
+      - { series: 'n8n_db_pool_connected{job="n8n"}', values: "1x4 0x20" }
+    alert_rule_test:
+      - { eval_time: 3m, alertname: ServiceDown, exp_alerts: [] }
+      - { eval_time: 1m30s, alertname: DatabaseDown, exp_alerts: [] }
+      - eval_time: 3m
+        alertname: DatabaseDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: n8n }
+            exp_annotations:
+              summary: Postgres does not answer
+              runbook: docs/runbook.md#a-service-does-not-answer
+
   # Four refusals out of four is too few to wake anybody up.
   - interval: 1m
     input_series:

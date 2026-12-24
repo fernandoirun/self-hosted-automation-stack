@@ -13,7 +13,7 @@ docker compose ps
 
 ## A service does not answer
 
-**What it means.** Prometheus has not been able to reach a service for a minute.
+**What it means.** Prometheus has not been able to reach n8n, the rules or the public door for a minute, or n8n has lost its database.
 
 ```bash
 docker compose ps                       # which one, and since when
@@ -25,8 +25,8 @@ docker compose up --detach --wait       # starts what is missing, touches nothin
 |---|---|
 | `policy` | The form answers 503, "try again in a minute". Nothing is stored and nothing is sent |
 | `n8n` | The form answers 502. Decisions that were waiting are still there when it comes back |
-| `postgres` | As above. Do not delete its volume: restore a copy only if it does not start |
-| `model` | Nobody notices. The reply comes from the template |
+| `postgres` | The form answers 503. n8n looks alive, but cannot do anything. Do not delete its volume: restore a copy only if it does not start |
+| `model` | Nobody notices, and no alert goes off. The reply comes from the template |
 
 If it does not start after two attempts, look at the disk (`df -h`) and the memory (`docker stats --no-stream`) before touching the configuration.
 
@@ -57,6 +57,8 @@ The panel "Why the model's drafts were refused" says which rule. Then:
 - `unreadable`: the model does not keep to the format. It is probably too small for the job.
 - `price`, `phone`, `link`: it writes what it was told not to. Do not relax the rule. Change the instructions in `rules.toml`, or the model.
 
+`delicate` is not a fault: complaints and urgent messages always get the template, and they do not count for this alert.
+
 Try any change with the same twenty messages before and after:
 
 ```bash
@@ -67,10 +69,12 @@ To switch the model off, take `ai` out of `COMPOSE_PROFILES` in `.env` and run `
 
 ## A flood of enquiries
 
-**What it means.** More than 30 a minute for five minutes. From 60 a minute on, the rules service answers 429 and the form says "try again in a minute".
+**What it means.** More than 30 a minute for five minutes. Each visitor gets ten a minute, and all of them together sixty. From there on, the form says "try again in a minute".
+
+Who is writing, and how much:
 
 ```bash
-docker compose logs --since 10m caddy | tail -20
+docker compose logs --since 10m caddy | grep -o '"client_ip":"[^"]*"' | sort | uniq -c | sort -rn | head
 ```
 
 If it is an attack, close the public door and leave the office one open:
@@ -78,6 +82,8 @@ If it is an attack, close the public door and leave the office one open:
 ```bash
 PUBLIC_BIND=127.0.0.1 docker compose up --detach caddy
 ```
+
+The next `./stack up` opens it again. To keep it closed, change `PUBLIC_BIND` in `.env`.
 
 ## Restore a copy
 
@@ -99,4 +105,9 @@ git pull
 ./stack check
 ```
 
-If something goes wrong, `git checkout` the previous version, `./stack up`, and restore the copy you have just made.
+If something goes wrong, go back to the previous version and restore the copy you have just made. No `./stack up` in between: the old version does not understand the new one's data, and restoring brings it up anyway.
+
+```bash
+git checkout <previous version>
+./stack restore backups/<the one from before updating> --yes
+```

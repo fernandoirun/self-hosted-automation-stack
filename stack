@@ -103,7 +103,8 @@ cmd_restore() { # restore <backups/date> --yes: replace both databases with a co
       --file /tmp/copy.sql
     compose exec -T postgres rm /tmp/copy.dump /tmp/copy.sql
   done
-  compose up --detach --wait --wait-timeout 180 >/dev/null
+  # --build, because after going back a version the rules must be the old ones too.
+  compose up --detach --build --wait --wait-timeout 180 >/dev/null
   say "restored $dir"
 }
 

@@ -13,7 +13,7 @@ docker compose ps
 
 ## Un servicio no contesta
 
-**Qué significa.** Prometheus lleva un minuto sin poder llegar a un servicio.
+**Qué significa.** Prometheus lleva un minuto sin poder llegar a n8n, a las reglas o a la puerta de la calle, o n8n ha perdido su base de datos.
 
 ```bash
 docker compose ps                       # cuál, y desde cuándo
@@ -25,8 +25,8 @@ docker compose up --detach --wait       # arranca lo que falte y no toca nada m�
 |---|---|
 | `policy` | El formulario contesta 503, «inténtalo en un minuto». No se guarda ni se envía nada |
 | `n8n` | El formulario contesta 502. Las decisiones pendientes siguen ahí cuando vuelve |
-| `postgres` | Lo mismo que arriba. No borres su volumen: restaura una copia solo si no arranca |
-| `model` | Nadie nota nada. La respuesta sale de la plantilla |
+| `postgres` | El formulario contesta 503. n8n parece vivo, pero no puede hacer nada. No borres su volumen: restaura una copia solo si no arranca |
+| `model` | Nadie nota nada, y no salta ningún aviso. La respuesta sale de la plantilla |
 
 Si no arranca después de dos intentos, mira el disco (`df -h`) y la memoria (`docker stats --no-stream`) antes de tocar la configuración.
 
@@ -57,6 +57,8 @@ El panel «Why the model's drafts were refused» dice qué regla es. Entonces:
 - `unreadable`: el modelo no respeta el formato. Seguramente es demasiado pequeño para este trabajo.
 - `price`, `phone`, `link`: escribe lo que se le dijo que no escribiera. No relajes la regla. Cambia las instrucciones en `rules.toml`, o el modelo.
 
+`delicate` no es un fallo: las quejas y las urgencias llevan siempre la plantilla, y no cuentan para este aviso.
+
 Prueba cualquier cambio con los mismos veinte mensajes, antes y después:
 
 ```bash
@@ -67,10 +69,12 @@ Para apagar el modelo, quita `ai` de `COMPOSE_PROFILES` en `.env` y ejecuta `doc
 
 ## Una avalancha de consultas
 
-**Qué significa.** Más de 30 por minuto durante cinco minutos. A partir de 60 por minuto, el servicio de reglas contesta 429 y el formulario dice «inténtalo en un minuto».
+**Qué significa.** Más de 30 por minuto durante cinco minutos. Cada visitante tiene diez por minuto, y entre todos sesenta. A partir de ahí, el formulario dice «inténtalo en un minuto».
+
+Quién está escribiendo, y cuánto:
 
 ```bash
-docker compose logs --since 10m caddy | tail -20
+docker compose logs --since 10m caddy | grep -o '"client_ip":"[^"]*"' | sort | uniq -c | sort -rn | head
 ```
 
 Si es un ataque, cierra la puerta de la calle y deja abierta la de la oficina:
@@ -78,6 +82,8 @@ Si es un ataque, cierra la puerta de la calle y deja abierta la de la oficina:
 ```bash
 PUBLIC_BIND=127.0.0.1 docker compose up --detach caddy
 ```
+
+El siguiente `./stack up` la vuelve a abrir. Para que siga cerrada, cambia `PUBLIC_BIND` en `.env`.
 
 ## Restaurar una copia
 
@@ -99,4 +105,9 @@ git pull
 ./stack check
 ```
 
-Si algo sale mal, `git checkout` de la versión anterior, `./stack up`, y restaura la copia que acabas de hacer.
+Si algo sale mal, vuelve a la versión anterior y restaura la copia que acabas de hacer. Sin `./stack up` en medio: la versión antigua no entiende los datos de la nueva, y restaurar ya la levanta.
+
+```bash
+git checkout <versión anterior>
+./stack restore backups/<la de antes de actualizar> --yes
+```

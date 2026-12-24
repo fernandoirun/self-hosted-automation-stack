@@ -4,7 +4,7 @@
 
 [![ci](https://github.com/fernandoirun/self-hosted-automation-stack/actions/workflows/ci.yml/badge.svg)](https://github.com/fernandoirun/self-hosted-automation-stack/actions/workflows/ci.yml)
 
-A small company's enquiries, answered from its own server. Somebody writes in, a local language model can draft the reply, and **nothing goes out until a person says so**. n8n moves the steps, a small Python service holds the rules, and Postgres makes sure the steps happen in order.
+A small company's enquiries, answered from its own server. Somebody writes in, a local language model can draft the reply, and **nothing goes out until a person approves it**. n8n moves the steps, a small Python service holds the rules, and Postgres makes sure the steps happen in order.
 
 The company, Lumen Electrical, is invented. The rest runs: one command brings it up, and on every change GitHub brings it up from nothing, uses it, attacks it, destroys it and restores it from a copy.
 
@@ -12,7 +12,7 @@ The company, Lumen Electrical, is invented. The rest runs: one command brings it
   <source media="(min-width: 601px) and (prefers-color-scheme: dark)" srcset="docs/images/architecture-en-dark.png">
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/architecture-en-dark-mobile.png">
   <source media="(max-width: 600px)" srcset="docs/images/architecture-en-light-mobile.png">
-  <img src="docs/images/architecture-en-light.png" alt="Customers and the office come in through two doors in Caddy. Behind it, on a network with no route to the internet: n8n, the rules service, an optional local model, mail and panels. PostgreSQL sits on its own network and keeps the order of the steps.">
+  <img src="docs/images/architecture-en-light.png" alt="Customers and the office come in through two doors in Caddy. Behind it, on networks with no route to the internet: n8n, the rules service, an optional local model, mail and panels. PostgreSQL sits on its own network and keeps the order of the steps.">
 </picture>
 
 [Bring it up](#bring-it-up) · [The flow](#the-flow) · [Five decisions](#five-decisions-and-why) · [What is checked](#what-is-checked) · [On a real server](#on-a-real-server) · [Limits](#what-it-does-not-do)
@@ -28,13 +28,24 @@ cd self-hosted-automation-stack
 ```
 
 ```
-@@UP@@
+created secrets/db_admin
+created secrets/db_n8n
+created secrets/db_office
+created secrets/db_reader
+created secrets/n8n_encryption_key
+created secrets/n8n_owner
+created secrets/policy_token
+created secrets/grafana_admin
+loaded 2 workflows
+office:  https://office.localhost:9443  (user office@lumen.example, password in secrets/n8n_owner)
+mail:    https://office.localhost:9443/mail
+public:  POST https://forms.localhost:8443/enquiry
 ```
 
 It creates its own passwords, waits until every service is healthy and loads the workflows. Now write in as a customer would:
 
 ```bash
-docker compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > root.crt
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
 
 curl --cacert root.crt https://forms.localhost:8443/enquiry \
   --header 'Content-Type: application/json' \
@@ -57,7 +68,7 @@ Nothing here can write to a real person: the mail server of the demo catches eve
 <img src="docs/images/workflow.png" alt="The n8n workflow in four blocks: from outside, the model proposes, a person decides, it goes out once">
 
 1. **From outside.** The rules service reads the message before anybody else. It cleans it, sorts it, and turns away what is not an enquiry. If the rules do not answer, nothing gets in.
-2. **The model proposes.** It gets the message and nothing else: no name, no address, no tools. It writes one paragraph. If it is off, slow or says something it should not, a template goes on instead, and the customer never notices.
+2. **The model proposes.** It gets the message and nothing else: no name, no address, no tools. It writes one paragraph. If it is off, slow or says something it should not, a template goes on instead, and the customer never notices. Complaints and urgent messages always get the template: it never writes those.
 3. **A person decides.** They read, change what they want, and send it or not. After 48 hours it closes by itself, without sending.
 4. **It goes out, once.** To the address in the database, not to one that the model or the form says.
 
@@ -65,7 +76,7 @@ The workflow is in [`n8n/workflows/`](n8n/workflows). Import it in any n8n and y
 
 ## Five decisions, and why
 
-### 1. The order lives in the database, not in the drawing
+### 1. The database won't let a step be skipped
 
 Drawing the steps in the right order is not a guarantee: anybody can move an arrow and not notice. So n8n's user cannot touch the table. It can only call six functions, and each one demands the state before it:
 
@@ -88,7 +99,7 @@ This stops mistakes, double clicks and repeated runs. It does not stop somebody 
 
 [`postgres/init/20-office.sql`](postgres/init/20-office.sql)
 
-### 2. What may be said is a text file with tests, not a node
+### 2. The rules on what may be said are in a file, with tests
 
 The rules are in [`rules.toml`](policy/src/policy_service/rules.toml), where somebody who does not program can read them. The service applies them the same way every time:
 
@@ -101,7 +112,7 @@ def test_a_person_may_write_a_price_because_that_is_their_decision():
     assert check(author="person", body=f"{GOOD}\nIt costs 450 €.") == []
 ```
 
-### 3. Three networks and two doors
+### 3. Four networks and two doors
 
 Only Caddy can reach the internet. n8n, the rules, the model and the database cannot, so what comes in through a message has no way to leave.
 
@@ -110,28 +121,37 @@ networks:
   edge: {}
   app: { internal: true }
   data: { internal: true }
+  mail: { internal: true }
 ```
+
+Mail has a network of its own because the notices carry the link that approves: neither the rules nor the model can read it.
 
 The world's door serves one path and answers 404 to everything else. The office's door is another port, so it can be opened on a VPN address only.
 
-### 4. A copy that has not been restored is not a copy
+### 4. The copy is restored in every test run
 
 ```bash
 ./stack backup
 ```
 
 ```
-@@BACKUP@@
+backups/20261224T022508Z (736K)
 ```
 
-Every copy is read back when it is made. And in every run of the tests, the volumes are deleted, the copy is restored, and an approval that was pending **still works with the link from before the disaster**.
+Every copy is checked to be readable when it is made. That does not say it works, so in every run of the tests the volumes are deleted, the copy is restored, and an approval that was pending **still works with the link from before the disaster**.
 
 ### 5. Every container with the minimum
 
-No privileges, read-only disk, memory limits, its own secret and no other, and images pinned by digest. `./stack check` says whether it is still true:
+No privileges, read-only disk, memory limits, only the secrets it needs, and images pinned by digest. `./stack check` asks what is running, not the configuration:
 
 ```
-@@CHECK@@
+ok    every container is healthy
+ok    n8n has no way out to the internet
+ok    the public door hides the editor
+ok    the public door does not know the office
+ok    no privileges, and no disk to write on
+ok    the secrets folder is closed
+ok    there is a copy from the last 26 hours
 ```
 
 [What could go wrong and what stops it](docs/security.md) · [What to do when something breaks](docs/runbook.md)
@@ -141,7 +161,7 @@ No privileges, read-only disk, memory limits, its own secret and no other, and i
 The model is optional, because the flow has to work without it:
 
 ```bash
-echo 'COMPOSE_PROFILES=ai' >> .env
+sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=ai/' .env
 ./stack model     # downloads gemma3:1b once
 ./stack up
 ```
@@ -151,12 +171,13 @@ echo 'COMPOSE_PROFILES=ai' >> .env
 ## Panels and alerts
 
 ```bash
-echo 'COMPOSE_PROFILES=observability' >> .env && ./stack up
+sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=ai,observability/' .env
+./stack up
 ```
 
 <img src="docs/images/panel.png" alt="Grafana: enquiries waiting for a person, how long the oldest has waited, stuck while sending, last backup, and what people ask for">
 
-The panels count. They do not know who wrote or what they said: their database user can only see a view without names, addresses or messages. If a service stops answering, the office gets an email in about a minute and a half, and that email does not go through n8n, because n8n may be what is broken.
+The panels count. They do not know who wrote or what they said: their database user can only see a view without names, addresses or messages. If n8n, the database, the rules or the public door stop answering, the office gets an email in about a minute and a half, and that email does not go through n8n, because n8n may be what is broken.
 
 ## What is checked
 
@@ -167,11 +188,14 @@ On every change, on a clean machine:
 | Comes up with one command | From an empty machine, with nothing cached |
 | Nothing is sent without a person | The link is opened three times: no email. It is submitted: one. Submitted again: still one |
 | A customer cannot trick the page | A message with a false link and an image: they appear as text |
-| The model does not decide | Hidden orders, prices and links in what it writes |
+| The model does not decide | Hidden orders, prices and links in what it writes. And a complaint, which never reaches it |
 | Closed from outside | Paths, methods, sizes, host names, and ways out to the internet |
+| One visitor cannot use up everybody's turn | Twelve in a row, each claiming to come from somewhere else: ten get through |
 | Survives a disaster | Volumes deleted, copy restored, pending decision completed |
+| You can go back | The copy is restored over a database with tables it knows nothing about |
 | A damaged copy is refused | One byte changed: it stops before touching anything |
-| Somebody finds out | A service is stopped and the test waits for the email |
+| Somebody finds out | The rules and the database are stopped, and the test waits for both emails |
+| Installs on a server | In `/opt`, with its systemd units: a copy, a restart and `./stack check` |
 
 ```bash
 python -m pytest policy/tests               # the rules, in two seconds, without Docker
@@ -180,6 +204,12 @@ python -m pytest tests/test_stack.py -v     # the whole thing. It deletes the da
 
 ## On a real server
 
+```bash
+sudo git clone https://github.com/fernandoirun/self-hosted-automation-stack.git /opt/automation-stack
+cd /opt/automation-stack
+sudo ./stack init
+```
+
 What changes, in `.env`:
 
 ```bash
@@ -187,20 +217,26 @@ PUBLIC_HOST=enquiries.your-company.com
 PUBLIC_BIND=0.0.0.0
 PUBLIC_PORT=443
 TLS_MODE=you@your-company.com     # real certificates from Let's Encrypt
+OFFICE_HOST=office.your-company.com
 OFFICE_BIND=100.64.0.10           # this machine's address inside the VPN
+OWNER_EMAIL=office@your-company.com
 ```
 
-And so that it starts with the machine and copies itself every night:
+The office door keeps signing its own certificates, because Let's Encrypt cannot see a VPN address. Install `root.crt` on the office's computers.
+
+Then bring it up, and leave it set to start with the machine and copy itself every night:
 
 ```bash
-sudo cp -r . /opt/automation-stack
+sudo ./stack up
 sudo cp deploy/systemd/* /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now automation-stack.service automation-backup.timer
 systemctl list-timers automation-backup.timer
 ```
 
-Then replace Mailpit with your mail provider: the credential "Office mail" in n8n, and the network it needs to reach it. That is the only service that will need a way out.
+For mail to really go out, put a relay such as Postfix in place of Mailpit, with one foot in the `mail` network and one in `edge`, and its name in `SMTP_HOST`. That way n8n still has no way out to the internet. The addresses for the alerts are in [`observability/alertmanager.yaml`](observability/alertmanager.yaml).
+
+**What is tested and what is not.** The systemd install, the nightly copy and the restart are tested on every change. A real domain, Let's Encrypt certificates and a real mail provider are not, yet.
 
 ## What it does not do
 

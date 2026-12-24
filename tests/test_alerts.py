@@ -25,14 +25,16 @@ def start(service: str) -> None:
 
 
 def test_a_service_that_stops_ends_up_in_the_inbox():
-    run("docker", "compose", "stop", "policy")
-    assert write_in(email="ana@example.com") == (503, {"accepted": False, "reason": "try again in a minute"})
-    run("docker", "compose", "stop", "postgres")  # nobody asks Postgres, but n8n does not answer without it
-    alert = wait_for(lambda: mail_to(OFFICE_MAIL, containing="policy does not answer"), seconds=180)[0]
-    assert "docs/runbook.md#a-service-does-not-answer" in alert["Text"] + alert["HTML"]
-    wait_for(lambda: mail_to(OFFICE_MAIL, containing="n8n does not answer"), seconds=180)
-    for service in ("postgres", "n8n", "policy"):
-        start(service)
+    try:
+        run("docker", "compose", "stop", "policy")
+        assert write_in(email="ana@example.com") == (503, {"accepted": False, "reason": "try again in a minute"})
+        run("docker", "compose", "stop", "postgres")  # n8n goes on answering Prometheus as if nothing had happened
+        alert = wait_for(lambda: mail_to(OFFICE_MAIL, containing="policy does not answer"), seconds=180)[0]
+        assert "docs/runbook.md#a-service-does-not-answer" in alert["Text"] + alert["HTML"]
+        wait_for(lambda: mail_to(OFFICE_MAIL, containing="Postgres does not answer"), seconds=180)
+    finally:
+        for service in ("postgres", "n8n", "policy"):
+            start(service)
 
 
 def test_a_run_that_fails_also_ends_up_in_the_inbox():

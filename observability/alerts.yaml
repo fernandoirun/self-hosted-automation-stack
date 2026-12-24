@@ -9,6 +9,15 @@ groups:
           summary: "{{ $labels.job }} does not answer"
           runbook: "docs/runbook.md#a-service-does-not-answer"
 
+      # n8n keeps answering Prometheus when it has lost its database, so "up" is not enough.
+      - alert: DatabaseDown
+        expr: n8n_db_pool_connected == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "Postgres does not answer"
+          runbook: "docs/runbook.md#a-service-does-not-answer"
+
       - alert: ModelKeepsBreakingTheRules
         expr: |
           sum(increase(policy_drafts_total{author="model",result="refused"}[1h]))

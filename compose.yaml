@@ -84,6 +84,7 @@ services:
       EXECUTIONS_DATA_PRUNE: "true"
       EXECUTIONS_DATA_MAX_AGE: "168"
       N8N_METRICS: "true"
+      N8N_METRICS_INCLUDE_DB_POOL_METRICS: "true" # /metrics answers even when Postgres is down; this says so
       GENERIC_TIMEZONE: ${TIMEZONE:-Europe/Madrid}
       TZ: ${TIMEZONE:-Europe/Madrid}
     secrets: [db_n8n, n8n_encryption_key, n8n_owner_hash]
