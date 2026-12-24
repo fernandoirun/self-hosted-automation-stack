@@ -166,14 +166,14 @@ sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=ai/' .env
 ./stack up
 ```
 
-Es un modelo muy pequeño, para que funcione sin tarjeta gráfica. En cada cambio se le pasan veinte mensajes inventados, diez en cada idioma. En la última pasada:
+Es un modelo muy pequeño, para que funcione sin tarjeta gráfica. En cada cambio se le pasan veinte mensajes inventados, diez en cada idioma. Este es el resultado del 24 de diciembre de 2026, igual en dos máquinas distintas:
 
 | | |
 |---|---|
 | Borradores que llegaron a la persona | 15 de 20 |
 | No usados por ser quejas o urgencias | 4 |
 | Rechazados por las reglas | 1: un 90 % de descuento que le pidió el cliente |
-| Tiempo por borrador | 4,4 segundos de mediana, sin tarjeta gráfica |
+| Tiempo por borrador | 4,4 segundos de mediana en una y 7,4 en la otra |
 
 **Pasar las reglas no es decir la verdad.** Dos de los quince aseguraban haber hecho algo que nadie había hecho: cambiar una cita y adjuntar una factura. Un modelo más grande se equivoca menos, no nunca. Por eso lo lee una persona.
 

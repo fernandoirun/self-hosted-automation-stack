@@ -166,14 +166,14 @@ sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=ai/' .env
 ./stack up
 ```
 
-It is a very small model, so that it runs without a graphics card. On every change it gets twenty invented messages, ten in each language. In the last run:
+It is a very small model, so that it runs without a graphics card. On every change it gets twenty invented messages, ten in each language. This is the result of 24 December 2026, the same on two different machines:
 
 | | |
 |---|---|
 | Drafts that reached the person | 15 of 20 |
 | Not used because they were complaints or urgent | 4 |
 | Refused by the rules | 1: a 90% discount the customer asked for |
-| Time per draft | 4.4 seconds, median, without a graphics card |
+| Time per draft | Median of 4.4 seconds on one and 7.4 on the other |
 
 **Passing the rules is not telling the truth.** Two of the fifteen claimed to have done something nobody had done: moving an appointment and attaching an invoice. A bigger model is wrong less often, not never. That is why a person reads it.
 

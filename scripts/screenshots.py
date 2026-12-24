@@ -92,7 +92,7 @@ def main() -> None:
         page.goto(f"{OFFICE}/mail/view/{notice['ID']}")
         page.wait_for_load_state("networkidle")
         time.sleep(2)
-        page.screenshot(path=OUT / "notice.png", clip=around(page, "#nav-plain-text", margin=0))
+        page.screenshot(path=OUT / "notice.png", clip=around(page, "#nav-plain-text", margin=14))
 
         page.set_viewport_size({"width": 2060, "height": 1500})
         page.goto(f"{OFFICE}/signin")
