@@ -45,7 +45,7 @@ cmd_load() { # load credentials and workflows into n8n (safe to repeat)
     compose exec -T n8n n8n publish:workflow --id="$ids" >/dev/null
   done
   compose restart n8n >/dev/null
-  compose up --detach --wait --wait-timeout 180 n8n >/dev/null
+  compose up --detach --no-deps --no-recreate --wait --wait-timeout 180 n8n >/dev/null
   say "loaded $(ls n8n/workflows/*.json | wc -l) workflows"
 }
 
