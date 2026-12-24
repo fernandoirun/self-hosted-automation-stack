@@ -111,11 +111,13 @@ def model_request(message: str, language: str, rules: dict[str, Any]) -> dict[st
 
 
 def draft_from_model(
-    *, output: str, name: str, email: str, language: str, rules: dict[str, Any]
+    *, output: str, name: str, email: str, language: str, category: str, rules: dict[str, Any]
 ) -> tuple[str, str, list[str]]:
     """Read the model's answer as text from a stranger. Returns subject, body and why it cannot be used."""
     if not output.strip():
         return "", "", ["no_answer"]
+    if category in rules["model"]["never_for"]:
+        return "", "", ["delicate"]
     try:
         paragraph = json.loads(output)["paragraph"]
     except (ValueError, KeyError, TypeError):

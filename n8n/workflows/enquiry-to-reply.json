@@ -172,7 +172,7 @@
         0
       ],
       "parameters": {
-        "content": "## 2 · The model proposes\nIt gets the message and nothing else: no name, no address. No model, or a bad draft? The template goes on.",
+        "content": "## 2 · The model proposes\nIt gets the message and nothing else: no name, no address. No model, a bad draft, a complaint or something urgent? The template goes on.",
         "width": 930,
         "height": 600,
         "color": 5
@@ -232,7 +232,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { name: $('Ask the rules').item.json.name, email: $('Ask the rules').item.json.email, language: $('Ask the rules').item.json.language, output: $json.response ?? '' } }}",
+        "jsonBody": "={{ { name: $('Ask the rules').item.json.name, email: $('Ask the rules').item.json.email, language: $('Ask the rules').item.json.language, category: $('Ask the rules').item.json.category, output: $json.response ?? '' } }}",
         "options": {
           "timeout": 5000
         }
@@ -289,7 +289,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        60,
+        40,
         860
       ],
       "parameters": {
@@ -353,8 +353,6 @@
         "resumeUnit": "hours",
         "options": {
           "appendAttribution": false,
-          "buttonLabel": "Decide",
-          "customCss": ":root { --color-submit-btn-bg: #a85800; --color-focus-border: #a85800; --color-required: #a85800; --font-size-paragraph: 15px; }\n.form-header p { text-align: left; }\n.form-input { color: #16202b; }\ntextarea.form-input { min-height: 230px; line-height: 1.45; }",
           "respondWithOptions": {
             "values": {
               "respondWith": "text",
@@ -429,7 +427,7 @@
         },
         "options": {
           "fallbackOutput": "extra",
-          "renameFallbackOutput": "nobody answered"
+          "renameFallbackOutput": "no answer"
         }
       }
     },
@@ -558,8 +556,8 @@
       }
     },
     {
-      "id": "9b05bd2f-30ac-52f6-ad61-a693fa984166",
-      "name": "Write down the approval",
+      "id": "c466adb2-8629-58d0-a13d-f5177cc5f5c3",
+      "name": "Note the approval",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
@@ -846,7 +844,7 @@
       "main": [
         [
           {
-            "node": "Write down the approval",
+            "node": "Note the approval",
             "type": "main",
             "index": 0
           }
@@ -871,7 +869,7 @@
         ]
       ]
     },
-    "Write down the approval": {
+    "Note the approval": {
       "main": [
         [
           {

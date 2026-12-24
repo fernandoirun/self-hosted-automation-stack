@@ -16,6 +16,7 @@ allowed_domains = ["lumen.example"]
 # and it is never told the customer's name or address.
 [model]
 name = "gemma3:1b"
+never_for = ["urgent", "complaint"]   # these replies are ours, word for word
 instructions = """
 You help {business}, a small electrical company, answer its messages.
 Write ONE short paragraph (two or three sentences) in {language_name} that replies to the customer message.

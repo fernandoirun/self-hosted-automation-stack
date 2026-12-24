@@ -97,8 +97,19 @@ def test_a_message_cannot_close_its_own_box():
 
 def from_model(output, **changes):
     return rules.draft_from_model(
-        **({"name": "Ana", "email": "ana@example.com", "language": "en", "output": output} | changes), rules=RULES
+        **(
+            {"name": "Ana", "email": "ana@example.com", "language": "en", "category": "quote", "output": output}
+            | changes
+        ),
+        rules=RULES,
     )
+
+
+@pytest.mark.parametrize("category", ["urgent", "complaint"])
+def test_what_is_delicate_is_not_written_by_a_model_however_good_it_looks(category):
+    good = '{"paragraph": "We have read your message and a person will call you back this morning."}'
+    assert from_model(good)[2] == []
+    assert from_model(good, category=category) == ("", "", ["delicate"])
 
 
 def test_a_good_paragraph_gets_our_greeting_and_our_closing():

@@ -23,6 +23,7 @@ class ModelDraftIn(BaseModel):
     name: str = Field(max_length=80)
     email: str = Field(max_length=254)
     language: Literal["en", "es"]
+    category: str = Field(max_length=40)
     output: str = Field(max_length=20_000)
 
 
@@ -95,7 +96,8 @@ def create_app(token: str) -> FastAPI:
 
     def count(author: str, reasons: list[str]) -> None:
         # A model that is switched off must not look like a model that breaks the rules.
-        result = "absent" if reasons == ["no_answer"] else "refused" if reasons else "allowed"
+        # Nor must one that was never going to be used for this message.
+        result = {"no_answer": "absent", "delicate": "not_wanted"}.get(reasons[0], "refused") if reasons else "allowed"
         drafts.labels(author, result).inc()
         for reason in reasons:
             refusals.labels(author, reason).inc()

@@ -83,6 +83,7 @@ def main() -> None:
         page.set_viewport_size({"width": 900, "height": 760})
         page.goto(link_for("ana@example.com"))
         page.wait_for_load_state("networkidle")
+        page.locator("textarea").evaluate("box => box.style.height = '270px'")  # what dragging its corner does
         page.locator("form.card").screenshot(path=OUT / "approval-form.png")
 
         page.set_viewport_size({"width": 1200, "height": 760})
@@ -106,16 +107,17 @@ def main() -> None:
         tips = page.get_by_text("Ignore for all workflows")
         if tips.is_visible():
             tips.click()
-            time.sleep(1)
+            page.locator(".btn--confirm").click()
+            time.sleep(2)
         page.screenshot(path=OUT / "workflow.png", clip=around(page, ".vue-flow__node"))
 
-        page.set_viewport_size({"width": 1400, "height": 1000})
+        page.set_viewport_size({"width": 1400, "height": 905})
         page.goto(f"{OFFICE}/grafana/login")
         page.locator("input[name=user]").fill("admin")
         page.locator("input[name=password]").fill((ROOT / "secrets/grafana_admin").read_text())
         page.keyboard.press("Enter")
         page.wait_for_url(lambda url: "login" not in url)
-        page.goto(f"{OFFICE}/grafana/d/office?kiosk&theme=light")
+        page.goto(f"{OFFICE}/grafana/d/office?kiosk&theme=light&from=now-15m&to=now")
         page.wait_for_load_state("networkidle")
         time.sleep(5)
         page.screenshot(path=OUT / "panel.png")

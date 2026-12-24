@@ -47,14 +47,26 @@ print("| Message | Seconds | Used? | What the model wrote, or why it was refused
 print("|---|---|---|---|")
 used, seconds = 0, []
 for language, message in MESSAGES:
-    enquiry = {"name": "Ana Ruiz", "email": "ana@example.com", "message": message, "language": language}
+    enquiry = {
+        "name": "Ana Ruiz",
+        "email": "ana@example.com",
+        "message": message,
+        "language": language,
+        "client": message,
+    }
     read = post("http://localhost:8000/v1/enquiries", enquiry, TOKEN)
     start = time.monotonic()
     wrote = post("http://model:11434/api/generate", read["model_request"])
     seconds.append(time.monotonic() - start)
     verdict = post(
         "http://localhost:8000/v1/drafts/from-model",
-        {"name": "Ana Ruiz", "email": "ana@example.com", "language": language, "output": wrote["response"]},
+        {
+            "name": "Ana Ruiz",
+            "email": "ana@example.com",
+            "language": language,
+            "category": read["category"],
+            "output": wrote["response"],
+        },
         TOKEN,
     )
     used += verdict["allowed"]
