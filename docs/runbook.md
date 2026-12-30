@@ -43,10 +43,10 @@ docker compose exec postgres psql -d office -c \
 ```
 
 - **`waiting`**: nobody has decided, or the decision did not arrive. Open the link in the first email again. If it no longer works, answer by hand.
-- **`approved`**: approved, not taken out of the queue. Nothing was sent. Answer by hand.
+- **`approved`**: it was approved but never taken out of the queue, so nothing was sent. Answer by hand.
 - **`sending`**: it stopped while sending. **Look in the mail server before anything else.** It may have gone out.
 
-An enquiry is never sent again by itself. We prefer one reply missing, that a person will see here, to the same reply twice.
+An enquiry is never sent again by itself. I would rather have one reply missing, because a person will see it here, than send the same one twice.
 
 ## The model keeps breaking the rules
 
@@ -55,7 +55,7 @@ An enquiry is never sent again by itself. We prefer one reply missing, that a pe
 The panel "Why the model's drafts were not used" says which rule. Then:
 
 - `unreadable`: the model does not keep to the format. It is probably too small for the job.
-- `price`, `phone`, `link`: it writes what it was told not to. Do not relax the rule. Change the instructions in `rules.toml`, or the model.
+- `price`, `phone`, `link`: it writes what it was told not to. Leave the rule as it is and change the instructions in `rules.toml`, or the model.
 
 `delicate` is not a fault: complaints and urgent messages always get the template, and they do not count for this alert.
 

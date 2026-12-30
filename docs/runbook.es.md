@@ -43,10 +43,10 @@ docker compose exec postgres psql -d office -c \
 ```
 
 - **`waiting`**: nadie ha decidido, o la decisión no llegó. Abre otra vez el enlace del primer correo. Si ya no funciona, contesta a mano.
-- **`approved`**: aprobada y sin sacar de la cola. No se ha enviado nada. Contesta a mano.
+- **`approved`**: se aprobó pero no llegó a salir de la cola, así que no se ha enviado nada. Contesta a mano.
 - **`sending`**: se paró mientras enviaba. **Antes que nada, mira en el servidor de correo.** Puede haber salido.
 
-Una consulta nunca se vuelve a enviar sola. Preferimos que falte una respuesta, que una persona verá aquí, a que llegue la misma dos veces.
+Una consulta nunca se vuelve a enviar sola. Prefiero que falte una respuesta, porque una persona lo verá aquí, a que llegue la misma dos veces.
 
 ## El modelo no deja de saltarse las reglas
 
@@ -55,7 +55,7 @@ Una consulta nunca se vuelve a enviar sola. Preferimos que falte una respuesta, 
 El panel «Why the model's drafts were not used» dice qué regla es. Entonces:
 
 - `unreadable`: el modelo no respeta el formato. Seguramente es demasiado pequeño para este trabajo.
-- `price`, `phone`, `link`: escribe lo que se le dijo que no escribiera. No relajes la regla. Cambia las instrucciones en `rules.toml`, o el modelo.
+- `price`, `phone`, `link`: escribe lo que se le dijo que no escribiera. Deja la regla como está y cambia las instrucciones en `rules.toml`, o el modelo.
 
 `delicate` no es un fallo: las quejas y las urgencias llevan siempre la plantilla, y no cuentan para este aviso.
 
