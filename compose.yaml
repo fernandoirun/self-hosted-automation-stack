@@ -48,7 +48,7 @@ services:
 
   n8n:
     <<: *hardened
-    image: n8nio/n8n:2.50.16@sha256:f2531b82433134a65f364167aa6b0e7999475e4b4683a54aedf665aabb75154a
+    image: n8nio/n8n:2.50.20@sha256:3c9a1d50887db9e6b4ba90cc68528c92ec0bf13527be0ad9ef3220434e456899
     environment:
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: postgres
@@ -160,7 +160,7 @@ services:
   model:
     <<: *hardened
     profiles: [ai]
-    image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+    image: ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
     environment:
       OLLAMA_HOST: 0.0.0.0:11434
       OLLAMA_NO_CLOUD: "1"
